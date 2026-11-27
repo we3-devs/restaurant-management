@@ -18,6 +18,7 @@ import { AssignTableSessionCustomerDto } from './dto/assign-table-session-custom
 import { ListTableSessionsQueryDto } from './dto/list-table-sessions-query.dto';
 import { SetTableSessionCustomerDto } from './dto/set-table-session-customer.dto';
 import { TransferTableSessionDto } from './dto/transfer-table-session.dto';
+import { MergeTableSessionDto } from './dto/merge-table-session.dto';
 import { TableSessionsService } from './table-sessions.service';
 
 @ApiTags('table-sessions')
@@ -106,6 +107,18 @@ export class TableSessionsController {
   ) {
     await this.assertSessionAccess(id, user);
     return this.tableSessionsService.transfer(id, dto, user.id);
+  }
+
+  @Post(':id/merge')
+  @RequirePermissions('table-sessions.manage')
+  @ApiOperation({ summary: 'Combines an open table session into another occupied table in the same outlet' })
+  async merge(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: MergeTableSessionDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.assertSessionAccess(id, user);
+    return this.tableSessionsService.merge(id, dto, user.id);
   }
 
   @Post(':id/customer')

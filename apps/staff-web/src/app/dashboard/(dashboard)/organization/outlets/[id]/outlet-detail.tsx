@@ -28,6 +28,7 @@ import { updateOutletSchema, type UpdateOutletInput } from "@/lib/validators/out
 import { usePageTitle } from "@rms/ui/use-page-title"
 import { useCurrentUser } from "@/lib/auth/current-user-context"
 import { useOperatingHours, useUpdateOperatingHours } from "@rms/api-client/hooks/use-operating-hours"
+import { useUploadImage } from "@rms/api-client/hooks/use-uploads"
 
 export function OutletDetail({ outletId }: { outletId: number }) {
   const router = useRouter()
@@ -38,6 +39,7 @@ export function OutletDetail({ outletId }: { outletId: number }) {
   const { data: outlet, isLoading } = useOutlet(outletId)
   const showSkeleton = useDelayedLoading(isLoading)
   const updateOutlet = useUpdateOutlet(outletId)
+  const uploadBankQr = useUploadImage("bank-qr")
   const deleteOutlet = useDeleteOutlet()
 
   const { data: hours } = useOperatingHours(canViewHours ? outletId : null)
@@ -66,7 +68,7 @@ export function OutletDetail({ outletId }: { outletId: number }) {
 
   const form = useForm<UpdateOutletInput>({
     resolver: zodResolver(updateOutletSchema),
-    defaultValues: { name: "", qrOrderingMode: "login", qrAccessCheckMode: "either" },
+    defaultValues: { name: "", qrOrderingMode: "login", qrAccessCheckMode: "either", bankQrCodeUrl: "" },
   })
 
   useEffect(() => {
@@ -79,6 +81,7 @@ export function OutletDetail({ outletId }: { outletId: number }) {
         qrAccessLongitude: outlet.qrAccessLongitude ?? undefined,
         qrAccessRadiusMeters: outlet.qrAccessRadiusMeters ?? undefined,
         qrAccessAllowedIp: outlet.qrAccessAllowedIp ?? "",
+        bankQrCodeUrl: outlet.bankQrCodeUrl ?? "",
       })
     }
   }, [outlet, form])
@@ -107,6 +110,7 @@ export function OutletDetail({ outletId }: { outletId: number }) {
       await updateOutlet.mutateAsync({
         ...values,
         qrAccessAllowedIp: values.qrAccessAllowedIp || undefined,
+        bankQrCodeUrl: values.bankQrCodeUrl || null,
       })
       toast.success("Outlet updated")
     } catch (error) {
@@ -310,6 +314,41 @@ export function OutletDetail({ outletId }: { outletId: number }) {
                     )}
                   </>
                 )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle>Bank payment QR</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm text-muted-foreground">This image appears on bills printed for this outlet.</p>
+                {form.watch("bankQrCodeUrl") && (
+                  <img src={form.watch("bankQrCodeUrl")!} alt={`${outlet.name} bank QR code`} className="size-40 rounded border object-contain p-2" />
+                )}
+                <label className="block text-sm font-medium">
+                  {form.watch("bankQrCodeUrl") ? "Replace QR code" : "Upload QR code"}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon"
+                    className="mt-2 block w-full text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5"
+                    disabled={uploadBankQr.isPending}
+                    onChange={async (event) => {
+                      const input = event.currentTarget
+                      const file = input.files?.[0]
+                      if (!file) return
+                      try {
+                        const { url } = await uploadBankQr.mutateAsync(file)
+                        form.setValue("bankQrCodeUrl", url, { shouldDirty: true })
+                        toast.success("Bank QR uploaded. Save changes to apply it to bills.")
+                      } catch (error) {
+                        toast.error(error instanceof Error ? error.message : "Failed to upload bank QR")
+                      } finally {
+                        input.value = ""
+                      }
+                    }}
+                  />
+                </label>
+                {uploadBankQr.isPending && <p className="text-xs text-muted-foreground">Uploading…</p>}
+                {form.watch("bankQrCodeUrl") && <Button type="button" size="sm" variant="outline" onClick={() => form.setValue("bankQrCodeUrl", "", { shouldDirty: true })}>Remove QR code</Button>}
               </CardContent>
             </Card>
 

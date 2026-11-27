@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { CheckCircle2Icon, CheckIcon, PlayIcon, RotateCcwIcon, XIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import {
   AlertDialog,
@@ -56,6 +57,7 @@ export function MobileTicketCard({
   canCancel: boolean
 }) {
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
+  const [itemToCancel, setItemToCancel] = useState<KitchenTicketItem | null>(null)
   const outletId = ticket.outletId
   const start = useStartKitchenTicket(outletId)
   const markReady = useMarkKitchenTicketReady(outletId)
@@ -63,6 +65,16 @@ export function MobileTicketCard({
   const updateStatus = useUpdateKitchenTicketItemStatus(outletId)
   const recall = useRecallKitchenTicketItem(outletId)
   const cancelTicket = useCancelKitchenTicket(outletId)
+
+  async function confirmCancelItem() {
+    if (!itemToCancel) return
+    try {
+      await updateStatus.mutateAsync({ ticketId: ticket.id, itemId: itemToCancel.id, status: "cancelled" })
+      setItemToCancel(null)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to cancel item")
+    }
+  }
 
   const items = ticket.items ?? []
   const stage = ticketStage(ticket)
@@ -140,7 +152,7 @@ export function MobileTicketCard({
                 variant="ghost"
                 className="size-10"
                 disabled={updateStatus.isPending}
-                onClick={() => updateStatus.mutate({ ticketId: ticket.id, itemId: item.id, status: "cancelled" })}
+                onClick={() => setItemToCancel(item)}
                 aria-label="Cancel item"
               >
                 <XIcon />
@@ -149,6 +161,23 @@ export function MobileTicketCard({
           </li>
         ))}
       </ul>
+
+      <AlertDialog open={itemToCancel !== null} onOpenChange={(open) => !open && setItemToCancel(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel this order item?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {itemToCancel?.orderItem?.food?.name ?? "This item"} will be cancelled and removed from the kitchen queue.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep item</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={updateStatus.isPending} onClick={() => void confirmCancelItem()}>
+              Cancel item
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {canManage && (stage === "incoming" || (stage === "preparing" && canMarkReady) || canCancel) && (
         <div className="flex items-center gap-2 px-4 pb-4">

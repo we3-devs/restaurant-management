@@ -8,6 +8,7 @@ import { StatusBadge } from "@rms/ui/status-badge"
 import { TableSkeleton } from "@rms/ui/skeletons"
 import { useDelayedLoading } from "@rms/ui/use-delayed-loading"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rms/ui/table"
+import { renderDataTableCell } from "@/lib/data-table"
 import { tableSessionName, useTableSessions, type TableSession } from "@rms/api-client/hooks/use-table-sessions"
 import { useDiningTables } from "@rms/api-client/hooks/use-dining-tables"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
@@ -74,7 +75,7 @@ export default function TableSessionsPage() {
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id}>
                     <Link href={`/operational/table-sessions/${row.original.id}`} className="block">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {renderDataTableCell(cell)}
                     </Link>
                   </TableCell>
                 ))}

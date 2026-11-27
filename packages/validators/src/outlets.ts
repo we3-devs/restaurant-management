@@ -8,6 +8,7 @@ const qrOrderingFields = {
   qrAccessLongitude: z.coerce.number().min(-180).max(180).optional().nullable(),
   qrAccessRadiusMeters: z.coerce.number().int().min(1).optional().nullable(),
   qrAccessAllowedIp: z.string().ip().optional().nullable().or(z.literal("")),
+  bankQrCodeUrl: z.string().url().max(1000).optional().nullable().or(z.literal("")),
 }
 
 export const createOutletSchema = z.object({

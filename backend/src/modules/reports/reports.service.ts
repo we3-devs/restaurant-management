@@ -371,7 +371,7 @@ export class ReportsService {
       .addSelect('order.id', 'orderId')
       .addSelect(`TO_CHAR(order.created_at, 'YYYY-MM-DD"T"HH24:MI:SS')`, 'createdAt')
       .addSelect('order.order_type', 'orderType')
-      .addSelect('order.order_source', 'orderSource')
+      .addSelect('order.order_source', 'source')
       .addSelect('order.status', 'status')
       .addSelect(
         '(SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = order.id)',
@@ -716,14 +716,14 @@ export class ReportsService {
       .addSelect('payment.type', 'type')
       .addSelect('payment.amount', 'amount')
       .addSelect('payment.status', 'status')
-      .addSelect('payment.paid_at', 'paidAt')
+      .addSelect('COALESCE(payment.paid_at, payment.created_at)', 'paidAt')
       .from('order_payments', 'payment')
       .innerJoin('orders', 'order', '"order".id = payment.order_id')
-      .where('payment.paid_at BETWEEN :from AND :to', {
+      .where('COALESCE(payment.paid_at, payment.created_at) BETWEEN :from AND :to', {
         from: resolved.from,
         to: resolved.to,
       })
-      .orderBy('payment.paid_at', resolved.sortDir);
+      .orderBy('COALESCE(payment.paid_at, payment.created_at)', resolved.sortDir);
     if (resolved.outletIds !== undefined) {
       qb.andWhere('payment.outlet_id IN (:...outletIds)', {
         outletIds: resolved.outletIds,

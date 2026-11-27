@@ -79,4 +79,16 @@ export class UploadsController {
     );
     return { url };
   }
+
+  @Post('bank-qr')
+  @RequirePermissions('outlets.manage')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
+  @ApiOperation({ summary: "Uploads an outlet's bank QR code image" })
+  async uploadBankQr(@UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException('A PNG, JPEG, WebP, GIF or ICO file under 2MB is required');
+    const url = await this.storageService.saveImage(file.buffer, file.mimetype, 'bank-qr');
+    return { url };
+  }
 }

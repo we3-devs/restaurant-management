@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query"
  * What the image is for. Picks the endpoint, which in turn picks the required
  * permission (settings.manage vs foods.manage) and the storage prefix.
  */
-export type UploadPurpose = "branding" | "food"
+export type UploadPurpose = "branding" | "food" | "bank-qr"
 
 /**
  * Uploads an image and returns its hosted URL, for writing into a logoUrl /

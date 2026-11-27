@@ -16,6 +16,7 @@ import { StatusBadge } from "@rms/ui/status-badge"
 import { TableSkeleton } from "@rms/ui/skeletons"
 import { useDelayedLoading } from "@rms/ui/use-delayed-loading"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rms/ui/table"
+import { renderDataTableCell } from "@/lib/data-table"
 import { tableSessionName, useTableSessions, type TableSession } from "@rms/api-client/hooks/use-table-sessions"
 import { useOrders, type Order } from "@rms/api-client/hooks/use-orders"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
@@ -165,7 +166,7 @@ export default function OrdersPage() {
                 onClick={() => router.push(`/operational/orders/${row.original.order.id}`)}
               >
                 {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                  <TableCell key={cell.id}>{renderDataTableCell(cell)}</TableCell>
                 ))}
               </TableRow>
             ))}

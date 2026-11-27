@@ -43,6 +43,13 @@ export function BillReceipt({ orderId }: { orderId: number }) {
         <p className="text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleString()}</p>
       </div>
 
+      {outlet?.bankQrCodeUrl && (
+        <div className="space-y-1 text-center">
+          <p className="text-xs font-semibold">Scan to pay</p>
+          <img src={outlet.bankQrCodeUrl} alt={`Bank payment QR code for ${outlet.name}`} className="mx-auto size-36 object-contain" />
+        </div>
+      )}
+
       <Separator />
 
       <div className="space-y-2">

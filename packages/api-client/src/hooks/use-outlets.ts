@@ -16,6 +16,7 @@ export interface Outlet {
   qrAccessLongitude: number | null
   qrAccessRadiusMeters: number | null
   qrAccessAllowedIp: string | null
+  bankQrCodeUrl: string | null
   createdAt: string
   updatedAt: string
   tenant?: { id: number; name: string }

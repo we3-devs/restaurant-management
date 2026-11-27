@@ -13,6 +13,7 @@ import {
   EntityManager,
   FindOptionsWhere,
   In,
+  Raw,
   QueryFailedError,
   Repository,
 } from 'typeorm';
@@ -31,6 +32,7 @@ import { SettingsService } from '../settings/settings.service';
 import { CreateTableSessionDto } from './dto/create-table-session.dto';
 import { ListTableSessionsQueryDto } from './dto/list-table-sessions-query.dto';
 import { TransferTableSessionDto } from './dto/transfer-table-session.dto';
+import { MergeTableSessionDto } from './dto/merge-table-session.dto';
 import { TableSession } from './entities/table-session.entity';
 import { TableSessionCustomer } from './entities/table-session-customer.entity';
 
@@ -63,6 +65,7 @@ const LIST_SELECT = {
   id: true,
   outletId: true,
   diningTableId: true,
+  mergedDiningTableIds: true,
   reservationId: true,
   customerId: true,
   guestCount: true,
@@ -124,16 +127,19 @@ export class TableSessionsService {
     } else if (accessibleOutletIds !== 'ALL') {
       where.outletId = In(accessibleOutletIds);
     }
-    if (diningTableId !== undefined) {
-      where.diningTableId = diningTableId;
-    }
     if (status !== undefined) {
       where.status = status;
     }
+    const whereOptions = diningTableId === undefined
+      ? where
+      : [
+          { ...where, diningTableId },
+          { ...where, mergedDiningTableIds: Raw((alias) => `${alias} @> :mergedTableIds`, { mergedTableIds: JSON.stringify([diningTableId]) }) },
+        ];
 
     const queryStart = Date.now();
     const [sessions, total] = await this.tableSessionsRepository.findAndCount({
-      where,
+      where: whereOptions,
       relations: ['customer'],
       select: LIST_SELECT,
       order: { createdAt: 'DESC' },
@@ -265,9 +271,13 @@ export class TableSessionsService {
 
   /** The table's current active/billing session, if any — used to decide whether a guest order needs a new session opened first. */
   async findActiveForTable(diningTableId: number): Promise<TableSession | null> {
-    return this.tableSessionsRepository.findOne({
-      where: { diningTableId, status: In(OPEN_SESSION_STATUSES) },
-    });
+    return this.tableSessionsRepository.createQueryBuilder('session')
+      .where('session.status IN (:...statuses)', { statuses: OPEN_SESSION_STATUSES })
+      .andWhere('(session.diningTableId = :diningTableId OR session.mergedDiningTableIds @> :mergedTableIds)', {
+        diningTableId,
+        mergedTableIds: JSON.stringify([diningTableId]),
+      })
+      .getOne();
   }
 
   /** The table's most recent session regardless of status — used to scope a guest's "my orders" view to their own visit, not just their phone number's whole history at this table. */
@@ -682,6 +692,14 @@ export class TableSessionsService {
 
   async end(id: number, endedBy: number): Promise<TableSession> {
     const session = await this.findOne(id);
+    const outstanding = await this.ordersRepository.find({
+      where: { tableSessionId: id, status: In(['pending', 'accepted', 'preparing', 'partially_ready', 'ready', 'partially_served', 'served']) },
+      select: { id: true, dueAmount: true },
+    });
+    const amountDue = outstanding.reduce((sum, order) => sum + Number(order.dueAmount), 0);
+    if (amountDue > 0.009) {
+      throw new ConflictException(`Record payment of ${amountDue.toFixed(2)} before ending this table session`);
+    }
     session.status = 'completed';
     session.endedAt = new Date();
     session.endedBy = endedBy;
@@ -691,6 +709,9 @@ export class TableSessionsService {
       session.diningTableId,
       'available',
     );
+    for (const diningTableId of session.mergedDiningTableIds ?? []) {
+      await this.diningTablesService.setStatus(diningTableId, 'available');
+    }
 
     await this.cancelEmptyPendingOrders(session.id, endedBy);
 
@@ -771,29 +792,118 @@ export class TableSessionsService {
     }
 
     const oldDiningTableId = session.diningTableId;
+    const oldMergedDiningTableIds = session.mergedDiningTableIds ?? [];
 
     const saved = await this.dataSource.transaction(async (manager) => {
       await this.assertNoOpenSession(dto.newDiningTableId, manager);
 
       session.diningTableId = dto.newDiningTableId;
+      session.mergedDiningTableIds = [];
       session.transferredBy = transferredBy;
       session.transferredAt = new Date();
       return manager.save(session);
     });
 
     await this.diningTablesService.setStatus(oldDiningTableId, 'available');
+    for (const diningTableId of oldMergedDiningTableIds) {
+      await this.diningTablesService.setStatus(diningTableId, 'available');
+    }
     await this.diningTablesService.setStatus(dto.newDiningTableId, 'occupied');
 
     return saved;
+  }
+
+  /** Combines every open order from one occupied table into another table's active session. */
+  async merge(
+    id: number,
+    dto: MergeTableSessionDto,
+    mergedBy: number,
+  ): Promise<TableSession> {
+    const source = await this.findOne(id);
+    if (!OPEN_SESSION_STATUSES.includes(source.status)) {
+      throw new ConflictException(`Table session ${id} is not open`);
+    }
+    if (dto.targetDiningTableId === source.diningTableId || (source.mergedDiningTableIds ?? []).includes(dto.targetDiningTableId)) {
+      throw new ConflictException('Choose a different occupied table');
+    }
+
+    const targetTable = await this.diningTablesService.findOne(dto.targetDiningTableId);
+    if (targetTable.outletId !== source.outletId) {
+      throw new BadRequestException('Tables must belong to the same outlet');
+    }
+
+    const mergedSession = await this.dataSource.transaction(async (manager) => {
+      const target = await manager.createQueryBuilder(TableSession, 'session')
+        .setLock('pessimistic_write')
+        .where('session.status IN (:...statuses)', { statuses: OPEN_SESSION_STATUSES })
+        .andWhere('(session.diningTableId = :tableId OR session.mergedDiningTableIds @> :tableIds)', {
+          tableId: dto.targetDiningTableId,
+          tableIds: JSON.stringify([dto.targetDiningTableId]),
+        })
+        .getOne();
+      if (!target) throw new ConflictException('The selected table no longer has an active session');
+      if (target.id === source.id) throw new ConflictException('These tables already share a session');
+      if (target.outletId !== source.outletId) throw new BadRequestException('Tables must belong to the same outlet');
+
+      const sourceSession = await manager.findOne(TableSession, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!sourceSession || !OPEN_SESSION_STATUSES.includes(sourceSession.status)) {
+        throw new ConflictException(`Table session ${id} is no longer open`);
+      }
+
+      const mergedIds = new Set([
+        ...(target.mergedDiningTableIds ?? []),
+        sourceSession.diningTableId,
+        ...(sourceSession.mergedDiningTableIds ?? []),
+      ]);
+      await manager.query(
+        `UPDATE orders SET table_session_id = $1 WHERE table_session_id = $2 AND status NOT IN ('completed', 'cancelled')`,
+        [target.id, sourceSession.id],
+      );
+      await manager.query(
+        `INSERT INTO table_session_customers (table_session_id, customer_id)
+         SELECT $1, customer_id FROM table_session_customers WHERE table_session_id = $2
+         ON CONFLICT DO NOTHING`,
+        [target.id, sourceSession.id],
+      );
+      if (sourceSession.customerId) {
+        await manager.query(
+          `INSERT INTO table_session_customers (table_session_id, customer_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+          [target.id, sourceSession.customerId],
+        );
+        if (!target.customerId) target.customerId = sourceSession.customerId;
+      }
+
+      target.mergedDiningTableIds = [...mergedIds];
+      const memberCount = await manager.query(
+        `SELECT COUNT(DISTINCT customer_id)::int AS count FROM table_session_customers WHERE table_session_id = $1`,
+        [target.id],
+      );
+      target.guestCount = Math.max(Number(memberCount[0]?.count ?? 0), target.guestCount, sourceSession.guestCount);
+      sourceSession.status = 'completed';
+      sourceSession.endedAt = new Date();
+      sourceSession.endedBy = mergedBy;
+      await manager.save(target);
+      await manager.save(sourceSession);
+      return target;
+    });
+
+    return mergedSession;
   }
 
   private async assertNoOpenSession(
     diningTableId: number,
     manager: EntityManager,
   ): Promise<void> {
-    const existing = await manager.findOne(TableSession, {
-      where: { diningTableId, status: In(OPEN_SESSION_STATUSES) },
-    });
+    const existing = await manager.createQueryBuilder(TableSession, 'session')
+      .where('session.status IN (:...statuses)', { statuses: OPEN_SESSION_STATUSES })
+      .andWhere('(session.diningTableId = :diningTableId OR session.mergedDiningTableIds @> :mergedTableIds)', {
+        diningTableId,
+        mergedTableIds: JSON.stringify([diningTableId]),
+      })
+      .getOne();
     if (existing) {
       throw new ConflictException(
         `Dining table ${diningTableId} already has an open session`,

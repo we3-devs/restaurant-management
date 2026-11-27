@@ -19,10 +19,12 @@ const STATUS_STYLES: Record<string, string> = {
 
 export function TableCard({
   table,
+  customerName,
   arrivingAt,
   basePath = "/operational/pos",
 }: {
   table: DiningTable
+  customerName?: string
   arrivingAt?: string
   /** Where tapping the card navigates for order-taking — desktop POS by default, staff mobile passes its own route. */
   basePath?: string
@@ -53,7 +55,9 @@ export function TableCard({
           )}
         >
           <span className="text-xs font-semibold sm:text-sm">{table.name}</span>
-          <span className="text-[10px] capitalize sm:text-xs">{table.status}</span>
+          <span className="text-[10px] capitalize sm:text-xs">
+            {table.status === "occupied" && customerName ? `occupied · ${customerName}` : table.status}
+          </span>
           <span className="text-[10px] opacity-75 sm:text-xs">seats {table.capacity}</span>
         </button>
         {arrivingAt && (

@@ -25,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TableSkeleton } from "@rms/ui/skeletons"
 import { useDelayedLoading } from "@rms/ui/use-delayed-loading"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rms/ui/table"
+import { renderDataTableCell } from "@/lib/data-table"
 import { useCustomers } from "@rms/api-client/hooks/use-customers"
 import { useDiningTables } from "@rms/api-client/hooks/use-dining-tables"
 import { useReservations, useReservationTables, type Reservation } from "@rms/api-client/hooks/use-reservations"
@@ -221,7 +222,7 @@ export default function ReservationsPage() {
                   onClick={() => router.push(`/operational/reservations/${row.original.id}`)}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                    <TableCell key={cell.id}>{renderDataTableCell(cell)}</TableCell>
                   ))}
                 </TableRow>
               ))}

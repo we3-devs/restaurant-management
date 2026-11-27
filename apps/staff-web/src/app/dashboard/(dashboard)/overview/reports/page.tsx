@@ -17,7 +17,7 @@ export default function ReportsPage() {
   const groups = useMemo(() => {
     const term = filter.trim().toLowerCase()
     return REPORT_GROUPS
-      // The Staff group needs `staff-reports` on top of the baseline
+      // The Staff group needs `staff-reports.view` on top of the baseline
       // `reports.view` that gates this page — hide it rather than offer
       // links that answer 403.
       .filter((group) => !group.permission || permissions.includes(group.permission))

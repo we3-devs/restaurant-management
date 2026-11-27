@@ -46,6 +46,10 @@ export class TableSession {
   })
   diningTableId: number;
 
+  /** Additional physical tables joined to this session. The main table remains diningTableId. */
+  @Column({ name: 'merged_dining_table_ids', type: 'jsonb', default: () => "'[]'::jsonb" })
+  mergedDiningTableIds: number[];
+
   @ManyToOne(() => DiningTable, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'dining_table_id' })
   diningTable: DiningTable;

@@ -266,6 +266,12 @@ function EditableCart({
   const heldCount = serverPendingItems.filter((item) => item.isHeld).length
   const pendingCount = serverPendingCount + localCart.items.length
   const isPlacing = addItemsBatch.isPending || sendToKitchen.isPending
+  const unsentSubtotal = localCart.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+  const estimatedSubtotal = (order?.subtotal ?? 0) + unsentSubtotal
+  const estimatedDiscount = order?.discountType === "percentage"
+    ? Math.round(estimatedSubtotal * order.discountValue) / 100
+    : Math.min(order?.discountValue ?? 0, estimatedSubtotal)
+  const estimatedDue = Math.max(0, Math.round((estimatedSubtotal - estimatedDiscount - (order?.loyaltyDiscountAmount ?? 0) - (order?.paidAmount ?? 0)) * 100) / 100)
 
   async function handlePlaceOrder() {
     if (!isOnline) {
@@ -462,6 +468,15 @@ function EditableCart({
               </div>
             )}
       </div>
+      {localCart.items.length > 0 && (
+        <div className="space-y-1 rounded-lg border border-input bg-muted/20 p-3 text-sm" aria-label="Estimated payment summary before placing order">
+          <p className="mb-2 font-semibold">Payment summary (estimate)</p>
+          <div className="flex justify-between"><span className="text-muted-foreground">Subtotal after adding these items</span><span>{estimatedSubtotal.toFixed(2)}</span></div>
+          {estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>-{(estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0)).toFixed(2)}</span></div>}
+          {(order?.paidAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Already paid</span><span>{order!.paidAmount.toFixed(2)}</span></div>}
+          <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance after placing</span><span>{estimatedDue.toFixed(2)}</span></div>
+        </div>
+      )}
       {heldCount > 0 && (
         <>
         <Button
@@ -744,6 +759,7 @@ function CartItemRow({
   const updateItem = useUpdateOrderItem(orderId, item.id)
   const removeItem = useRemoveOrderItem(orderId)
   const [note, setNote] = useState(item.note ?? "")
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
 
   async function handleQuantity(delta: number) {
     const quantity = Math.max(1, item.quantity + delta)
@@ -818,7 +834,7 @@ function CartItemRow({
           </Button>
         )}
         {(!isServed || canCancelAfterServed) && (
-          <Button variant="ghost" size="icon-sm" onClick={handleRemove} aria-label="Remove item">
+          <Button variant="ghost" size="icon-sm" onClick={() => setRemoveConfirmOpen(true)} aria-label="Remove item">
             <XIcon />
           </Button>
         )}
@@ -884,6 +900,20 @@ function CartItemRow({
           />
         </>
       )}
+      <AlertDialog open={removeConfirmOpen} onOpenChange={setRemoveConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {foodName}?</AlertDialogTitle>
+            <AlertDialogDescription>This order item will be removed from the order.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep item</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={removeItem.isPending} onClick={() => void handleRemove()}>
+              Remove item
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
@@ -913,6 +943,7 @@ function SentItemRow({
   const updateItem = useUpdateOrderItem(orderId, item.id)
   const removeItem = useRemoveOrderItem(orderId)
   const [note, setNote] = useState(item.note ?? "")
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
 
   async function handleQuantity(delta: number) {
     const quantity = Math.max(1, item.quantity + delta)
@@ -963,7 +994,7 @@ function SentItemRow({
           </p>
         </div>
         {(!isServed || canCancelAfterServed) && (
-          <Button variant="ghost" size="icon-sm" onClick={handleRemove} aria-label="Remove item">
+          <Button variant="ghost" size="icon-sm" onClick={() => setRemoveConfirmOpen(true)} aria-label="Remove item">
             <XIcon />
           </Button>
         )}
@@ -996,6 +1027,20 @@ function SentItemRow({
           />
         </>
       )}
+      <AlertDialog open={removeConfirmOpen} onOpenChange={setRemoveConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel {foodName}?</AlertDialogTitle>
+            <AlertDialogDescription>This order item will be cancelled and removed from the order.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep item</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={removeItem.isPending} onClick={() => void handleRemove()}>
+              Cancel item
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

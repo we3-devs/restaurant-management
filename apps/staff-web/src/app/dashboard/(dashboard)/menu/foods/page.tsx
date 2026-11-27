@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { ChefHatIcon, DownloadIcon, EraserIcon, PackageCheckIcon, Trash2Icon } from "lucide-react"
+import { ChefHatIcon, DownloadIcon, EraserIcon, PackageCheckIcon, SearchIcon, Trash2Icon } from "lucide-react"
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef, type RowSelectionState } from "@tanstack/react-table"
 import { toast } from "sonner"
 
@@ -39,6 +39,7 @@ import { OUTLET_DEPARTMENT_TYPES } from "@/lib/validators/foods"
 import { CreateFoodDialog } from "./create-food-dialog"
 import { FoodsBackgroundPrefetch } from "./foods-background-prefetch"
 import { usePageTitle } from "@rms/ui/use-page-title"
+import { DataTablePagination } from "@/components/data-table-pagination"
 
 type FoodRow = Food & { categoryName: string; popularity: number; periodRevenue: number }
 
@@ -94,10 +95,14 @@ export default function FoodsPage() {
 export function FoodsList({ readOnly }: { readOnly: boolean }) {
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
   const [availabilityFilter, setAvailabilityFilter] = useState<string>("all")
+  const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const { data: categories } = useFoodCategories({ limit: 100 })
   const { data, isLoading } = useFoods({
-    limit: 100,
+    page,
+    limit: 50,
+    search: search.trim() || undefined,
     foodCategoryId: categoryFilter !== "all" ? Number(categoryFilter) : undefined,
   })
   const { data: performance, isLoading: performanceLoading } = useAnalyticsProducts({ dateFrom: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), dateTo: new Date().toISOString().slice(0, 10) })
@@ -281,6 +286,10 @@ export function FoodsList({ readOnly }: { readOnly: boolean }) {
           {readOnly ? <Button variant="outline" size="sm" render={<Link href="/dashboard/menu/foods" />}>Manage Foods</Button> : <CreateFoodDialog />}
         </div>
       </div>
+      <div className="relative max-w-md">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Search foods by name..." className="pl-9" />
+      </div>
       {showSkeleton ? (
         <TableSkeleton rows={6} columns={columns.length} />
       ) : (
@@ -315,6 +324,7 @@ export function FoodsList({ readOnly }: { readOnly: boolean }) {
           </TableBody>
         </Table></div>
       )}
+      {data && <DataTablePagination page={data.meta.page} totalPages={data.meta.totalPages} total={data.meta.total} onPageChange={setPage} />}
     </div>
   )
 }

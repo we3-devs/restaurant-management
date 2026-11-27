@@ -14,7 +14,7 @@ import {
 const CACHE_CONTROL = 'public, max-age=2592000, immutable';
 
 /** Keeps bucket objects grouped by what they are, so branding, menu photos, and raw import files stay separable. */
-export type UploadPurpose = 'branding' | 'food' | 'import';
+export type UploadPurpose = 'branding' | 'food' | 'bank-qr' | 'import';
 
 /**
  * Saves branding images to an S3-compatible bucket, falling back to local disk

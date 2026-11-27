@@ -57,7 +57,7 @@ export const REPORT_GROUPS: ReportGroup[] = [
   },
   {
     group: "Staff",
-    permission: "staff-reports",
+    permission: "staff-reports.view",
     reports: [
       { slug: "employees", label: "Employees", description: "Employee roster with position and employment details." },
       { slug: "attendance", label: "Attendance", description: "Clock-ins, clock-outs and hours worked." },

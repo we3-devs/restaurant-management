@@ -9,6 +9,7 @@ import { StatusBadge } from "@rms/ui/status-badge"
 import { TableSkeleton } from "@rms/ui/skeletons"
 import { useDelayedLoading } from "@rms/ui/use-delayed-loading"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rms/ui/table"
+import { renderDataTableCell } from "@/lib/data-table"
 import { useDiningAreas } from "@rms/api-client/hooks/use-dining-areas"
 import { useDiningTables, type DiningTable } from "@rms/api-client/hooks/use-dining-tables"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
@@ -85,7 +86,7 @@ export default function DiningTablesPage() {
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id}>
                     <Link href={`${basePath}/${row.original.id}`} className="block">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {renderDataTableCell(cell)}
                     </Link>
                   </TableCell>
                 ))}

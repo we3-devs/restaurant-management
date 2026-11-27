@@ -268,7 +268,7 @@ export default function DashboardPage() {
 						? <ErrorState retry={retry} />
 						: statData.map(({ label, value, icon: Icon, direction }, index) => (
 								<motion.div
-									className="dash-stat"
+									className={`dash-stat ${label === "Total Revenue" ? "dash-stat-revenue" : ""}`}
 									key={label}
 									initial={{ opacity: 0, y: 12 }}
 									animate={{ opacity: 1, y: 0 }}

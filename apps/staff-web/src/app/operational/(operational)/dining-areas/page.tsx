@@ -8,6 +8,7 @@ import { Badge } from "@rms/ui/badge"
 import { TableSkeleton } from "@rms/ui/skeletons"
 import { useDelayedLoading } from "@rms/ui/use-delayed-loading"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rms/ui/table"
+import { renderDataTableCell } from "@/lib/data-table"
 import { useDiningAreas, type DiningArea } from "@rms/api-client/hooks/use-dining-areas"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
 import { CreateDiningAreaDialog } from "./create-dining-area-dialog"
@@ -67,7 +68,7 @@ export default function DiningAreasPage() {
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id}>
                     <Link href={`${basePath}/${row.original.id}`} className="block">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {renderDataTableCell(cell)}
                     </Link>
                   </TableCell>
                 ))}

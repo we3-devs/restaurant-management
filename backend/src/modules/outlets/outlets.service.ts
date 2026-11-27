@@ -147,6 +147,7 @@ export class OutletsService {
     if (dto.qrAccessLongitude !== undefined) outlet.qrAccessLongitude = dto.qrAccessLongitude;
     if (dto.qrAccessRadiusMeters !== undefined) outlet.qrAccessRadiusMeters = dto.qrAccessRadiusMeters;
     if (dto.qrAccessAllowedIp !== undefined) outlet.qrAccessAllowedIp = dto.qrAccessAllowedIp;
+    if (dto.bankQrCodeUrl !== undefined) outlet.bankQrCodeUrl = dto.bankQrCodeUrl;
   }
 
   /**

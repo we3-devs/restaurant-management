@@ -29,6 +29,7 @@ import { useOrders } from "@rms/api-client/hooks/use-orders"
 import { useCreateReservation, type Reservation } from "@rms/api-client/hooks/use-reservations"
 import {
   useEndTableSession,
+  useMergeTableSession,
   useSetTableSessionCustomer,
   useTableSessions,
   useTransferTableSession,
@@ -70,11 +71,13 @@ export function TableActionsDialog({
   // the cashier's/manager's call once payment is settled.
   const isWaiter = user.positionSlugs.includes("waiter")
   const { data: sessions } = useTableSessions({
-    diningTableId: table.id,
+    outletId: table.outletId,
     status: "active",
-    limit: 1,
+    limit: 500,
   })
-  const activeSession = sessions?.data[0]
+  const activeSession = sessions?.data.find((session) =>
+    session.diningTableId === table.id || session.mergedDiningTableIds?.includes(table.id),
+  )
   const { data: orders } = useOrders({
     tableSessionId: activeSession?.id,
     limit: 1,
@@ -84,13 +87,24 @@ export function TableActionsDialog({
 
   const endSession = useEndTableSession(activeSession?.id ?? 0)
   const transferSession = useTransferTableSession(activeSession?.id ?? 0)
+  const mergeSession = useMergeTableSession(activeSession?.id ?? 0)
   const [transferTargetId, setTransferTargetId] = useState("")
+  const [mergeTargetId, setMergeTargetId] = useState("")
   const [showTransfer, setShowTransfer] = useState(false)
+  const [showMerge, setShowMerge] = useState(false)
   // Only needed once "Transfer table" is actually opened — was firing on
   // every dialog open regardless of whether staff ever click that button.
   const { data: availableTables } = useDiningTables(
     { outletId: table.outletId, status: "available", limit: 100 },
     { enabled: showTransfer },
+  )
+  const { data: occupiedTables } = useDiningTables(
+    { outletId: table.outletId, status: "occupied", limit: 100 },
+    { enabled: showMerge },
+  )
+  const mergeTargets = (occupiedTables?.data ?? []).filter((candidate) =>
+    candidate.id !== activeSession?.diningTableId &&
+    !(activeSession?.mergedDiningTableIds ?? []).includes(candidate.id),
   )
 
   const setSessionCustomer = useSetTableSessionCustomer(activeSession?.id ?? 0)
@@ -130,6 +144,17 @@ export function TableActionsDialog({
       onClose()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to transfer table")
+    }
+  }
+
+  async function handleMerge() {
+    if (!mergeTargetId) return
+    try {
+      await mergeSession.mutateAsync(Number(mergeTargetId))
+      toast.success("Tables combined")
+      onClose()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to combine tables")
     }
   }
 
@@ -277,12 +302,37 @@ export function TableActionsDialog({
                     {transferSession.isPending ? "Transferring..." : "Confirm transfer"}
                   </Button>
                 </div>
+              ) : showMerge ? (
+                <div className="space-y-2">
+                  <Select value={mergeTargetId} onValueChange={(value) => setMergeTargetId(value ?? "")}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select an occupied table" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {mergeTargets.map((candidate) => (
+                        <SelectItem key={candidate.id} value={String(candidate.id)}>{candidate.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {mergeTargets.length === 0 && <p className="text-xs text-muted-foreground">No other occupied tables are available to combine.</p>}
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={handleMerge} disabled={!mergeTargetId || mergeSession.isPending}>
+                      {mergeSession.isPending ? "Combining..." : "Combine tables"}
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setShowMerge(false)}>Back</Button>
+                  </div>
+                </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={handleViewOrder}>View / add items</Button>
                   {!isWaiter && (
                     <Button variant="outline" onClick={() => setShowTransfer(true)}>
                       Transfer table
+                    </Button>
+                  )}
+                  {!isWaiter && activeSession && (
+                    <Button variant="outline" onClick={() => setShowMerge(true)}>
+                      Combine tables
                     </Button>
                   )}
                   {!isWaiter && (

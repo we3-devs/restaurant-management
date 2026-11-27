@@ -7,6 +7,7 @@ import {
   IsLongitude,
   IsOptional,
   IsString,
+  IsUrl,
   Min,
   MaxLength,
   MinLength,
@@ -50,4 +51,10 @@ export class CreateOutletDto {
   @IsOptional()
   @IsIP()
   qrAccessAllowedIp?: string;
+
+  @ApiPropertyOptional({ description: "Public URL of the outlet's bank QR code" })
+  @IsOptional()
+  @IsUrl({ require_protocol: true })
+  @MaxLength(1000)
+  bankQrCodeUrl?: string | null;
 }

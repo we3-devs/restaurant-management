@@ -64,6 +64,10 @@ export class Outlet {
   @Column({ name: 'qr_access_allowed_ip', type: 'varchar', length: 45, nullable: true })
   qrAccessAllowedIp: string | null;
 
+  /** Public URL of this outlet's bank QR, shown on its receipts. */
+  @Column({ name: 'bank_qr_code_url', type: 'varchar', length: 1000, nullable: true })
+  bankQrCodeUrl: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;
 

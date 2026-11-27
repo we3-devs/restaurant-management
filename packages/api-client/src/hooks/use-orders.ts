@@ -52,6 +52,7 @@ export interface Order {
   discountType: string | null
   discountValue: number
   discountAmount: number
+  loyaltyDiscountAmount: number
   serviceChargeAmount: number
   taxAmount: number
   grandTotal: number

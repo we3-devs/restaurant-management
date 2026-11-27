@@ -28,10 +28,14 @@ export function CreateCustomerDialog({
       toast.error("Name must be at least 2 characters")
       return
     }
+    if (!phone.trim()) {
+      toast.error("Phone number is required")
+      return
+    }
     try {
       const customer = await createCustomer.mutateAsync({
         name: name.trim(),
-        phone: phone || undefined,
+        phone: phone.trim(),
         email: email || undefined,
       })
       onCreated(customer)
@@ -57,8 +61,8 @@ export function CreateCustomerDialog({
             <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Jane Doe" />
           </div>
           <div className="space-y-1">
-            <Label>Phone (optional)</Label>
-            <Input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="555-0100" />
+            <Label>Phone <span className="text-destructive">*</span></Label>
+            <Input required type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="555-0100" />
           </div>
           <div className="space-y-1">
             <Label>Email (optional)</Label>

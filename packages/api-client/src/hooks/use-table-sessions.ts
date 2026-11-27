@@ -18,6 +18,7 @@ export interface TableSession {
   id: number
   outletId: number
   diningTableId: number
+  mergedDiningTableIds?: number[]
   reservationId: number | null
   customerId: number | null
   // Populated by both the list endpoint and GET /table-sessions/:id.
@@ -260,6 +261,22 @@ export function useTransferTableSession(id: number) {
       }
       patchDiningTableStatus(queryClient, session?.diningTableId ?? input.newDiningTableId, "occupied")
 
+      queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.lists(), refetchType: "all" })
+      queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.detail(id) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.diningTables.lists(), refetchType: "all" })
+    },
+  })
+}
+
+export function useMergeTableSession(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (targetDiningTableId: number) =>
+      apiClient<TableSession>(`/table-sessions/${id}/merge`, {
+        method: "POST",
+        body: JSON.stringify({ targetDiningTableId }),
+      }),
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.lists(), refetchType: "all" })
       queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.detail(id) })
       queryClient.invalidateQueries({ queryKey: queryKeys.diningTables.lists(), refetchType: "all" })
