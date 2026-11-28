@@ -92,7 +92,8 @@ export type OrderListResponse = Omit<
   billedByName: string | null;
 };
 
-export type OrderDetailResponse = Omit<Order, 'createdByUser'> & {
+export type OrderDetailResponse = Omit<Order, 'createdByUser' | 'tableSession'> & {
+  tableName: string | null;
   /** See OrderListResponse#orderedByName. */
   orderedByName: string;
 };
@@ -368,13 +369,20 @@ export class OrdersService {
   async findOneWithOrderedBy(id: number): Promise<OrderDetailResponse> {
     const order = await this.ordersRepository.findOne({
       where: { id },
-      relations: { createdByUser: true },
+      relations: {
+        createdByUser: true,
+        tableSession: { diningTable: true },
+      },
     });
     if (!order) {
       throw new NotFoundException(`Order ${id} not found`);
     }
-    const { createdByUser, ...rest } = order;
-    return { ...rest, orderedByName: createdByUser?.name ?? GUEST_ORDERED_BY };
+    const { createdByUser, tableSession, ...rest } = order;
+    return {
+      ...rest,
+      tableName: tableSession?.diningTable?.name ?? null,
+      orderedByName: createdByUser?.name ?? GUEST_ORDERED_BY,
+    };
   }
 
   /** Every recorded status transition for an order, oldest first — written by updateStatus/reopenForNewItems, never previously read anywhere. */
