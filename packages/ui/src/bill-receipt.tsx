@@ -27,6 +27,10 @@ export function BillReceipt({ orderId }: { orderId: number }) {
   const foodName = (foodId: number) => foods?.data.find((f) => f.id === foodId)?.name ?? "-"
   const variantName = (foodVariantId: number | null) =>
     foodVariantId ? (variants?.data.find((v) => v.id === foodVariantId)?.name ?? null) : null
+  // Older settings can contain the uploaded image name appended to the footer.
+  const receiptFooter = (posSettings?.receiptFooter || "Thank you!")
+    .replace(/[\\s]*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpe?g|png|webp|gif)$/i, "")
+    .trim()
 
   // Six queries feed this receipt — hold the shape until the order itself
   // arrives so a blank (or "No items yet") flash never shows.
@@ -42,13 +46,6 @@ export function BillReceipt({ orderId }: { orderId: number }) {
         <p className="text-xs text-muted-foreground">Bill No: {order.billNumber}</p>
         <p className="text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleString()}</p>
       </div>
-
-      {outlet?.bankQrCodeUrl && (
-        <div className="space-y-1 text-center">
-          <p className="text-xs font-semibold">Scan to pay</p>
-          <img src={outlet.bankQrCodeUrl} alt={`Bank payment QR code for ${outlet.name}`} className="mx-auto size-36 object-contain" />
-        </div>
-      )}
 
       <Separator />
 
@@ -103,7 +100,14 @@ export function BillReceipt({ orderId }: { orderId: number }) {
         </div>
       </div>
 
-      <p className="text-center text-xs text-muted-foreground">{posSettings?.receiptFooter || "Thank you!"}</p>
+      <p className="text-center text-xs text-muted-foreground">{receiptFooter}</p>
+
+      {outlet?.bankQrCodeUrl && (
+        <div className="space-y-1 text-center">
+          <p className="text-xs font-semibold">Scan to pay</p>
+          <img src={outlet.bankQrCodeUrl} alt={`Bank payment QR code for ${outlet.name}`} className="mx-auto size-36 object-contain" />
+        </div>
+      )}
     </div>
   )
 }
