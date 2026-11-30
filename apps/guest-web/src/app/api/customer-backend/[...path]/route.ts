@@ -47,6 +47,27 @@ async function proxy(request: NextRequest, params: Promise<{ path: string[] }>) 
       })
     }
 
+    // For browser-owned sessions, the browser also owns refresh. Preserve the
+    // backend's original response (including the reason for a 401) instead of
+    // translating every rejected customer request into "Session expired".
+    if (tokenOverride) {
+      const headers = new Headers({ "X-Tenant-Slug": tenant.slug })
+      if (authorization) headers.set("Authorization", authorization)
+      const contentType = request.headers.get("content-type")
+      if (contentType) headers.set("Content-Type", contentType)
+      const response = await fetch(`${publicApiUrl()}/${path.join("/")}${request.nextUrl.search}`, {
+        method: request.method,
+        headers,
+        body,
+        cache: "no-store",
+      })
+      const responseBody = response.status === 204 ? null : await response.arrayBuffer()
+      return new NextResponse(responseBody, {
+        status: response.status,
+        headers: { "Content-Type": response.headers.get("Content-Type") ?? "application/json" },
+      })
+    }
+
     const response = await customerBackendFetch(`/${path.join("/")}${request.nextUrl.search}`, {
       method: request.method,
       body: body || undefined,
