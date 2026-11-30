@@ -26,6 +26,7 @@ import { OutletAccessService } from '../auth/outlet-access.service';
 import { PermissionsService } from '../auth/permissions.service';
 import { CurrentCustomer } from '../customer-auth/decorators/current-customer.decorator';
 import { CustomerJwtAuthGuard } from '../customer-auth/guards/customer-jwt-auth.guard';
+import { OptionalCustomerJwtAuthGuard } from '../customer-auth/guards/optional-customer-jwt-auth.guard';
 import { resolveOrderingIdentity } from '../customer-auth/require-verified-customer.util';
 import type { CustomerJwtPayload } from '../customer-auth/types/customer-jwt-payload';
 import { DiningTablesService } from '../dining-tables/dining-tables.service';
@@ -76,27 +77,32 @@ export class OrdersController {
   }
 
   @Public()
-  @UseGuards(CustomerJwtAuthGuard, ThrottlerGuard)
+  @UseGuards(OptionalCustomerJwtAuthGuard, ThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('guest')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary:
-      'Guest self-ordering from /guest — requires an OTP-verified customer session. Opens a table session (source: qr_order) if the table has none yet.',
+      'Guest self-ordering from /guest — requires a customer session in login mode; quick_order mode permits anonymous ordering after its QR access check. Opens a table session (source: qr_order) if the table has none yet.',
   })
   async createGuestOrder(
     @Body() dto: CreateGuestOrderDto,
-    @CurrentCustomer() customer: CustomerJwtPayload,
+    @CurrentCustomer() customer: CustomerJwtPayload | null,
     @Req() req: Request,
   ) {
     const table = await this.diningTablesService.findByCode(dto.tableCode);
     const outlet = await this.outletsService.findOne(table.outletId);
-    const customerId = resolveOrderingIdentity(customer, outlet, 'to order');
+    const customerId = resolveOrderingIdentity(
+      customer ?? { sub: null, type: 'guest' },
+      outlet,
+      'to order',
+    );
 
     if (outlet.qrOrderingMode === 'quick_order') {
       // Per-order re-check, not just at join time: a guest may have left the
       // geofence/network since joining, and the guest JWT stays valid for the
-      // rest of its lifetime otherwise. See qr-access.util.ts.
+      // rest of its lifetime otherwise. Anonymous requests are also checked
+      // here, so quick_order does not depend on a browser token surviving.
       assertQrAccess(outlet, { ip: req.ip ?? '', lat: dto.latitude, lon: dto.longitude });
     }
 
