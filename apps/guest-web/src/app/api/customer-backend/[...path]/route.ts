@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { resolveTenantHost } from "@rms/auth/tenant"
+import { publicApiUrl } from "@rms/auth/config"
 import { customerBackendFetch, CustomerUnauthorizedError } from "@rms/auth/server/customer-backend-client"
 
 // This proxy fronts every guest API call (menu, orders, order tracking), so
@@ -26,6 +27,26 @@ async function proxy(request: NextRequest, params: Promise<{ path: string[] }>) 
     : undefined
 
   try {
+    // guest-web keeps customer tokens in localStorage and sends the refresh
+    // token in this request body. The cookie-backed session helper cannot see
+    // that token, so forward refresh directly while retaining tenant scope.
+    if (request.method === "POST" && path.join("/") === "customer-auth/refresh") {
+      const response = await fetch(`${publicApiUrl()}/customer-auth/refresh`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Tenant-Slug": tenant.slug,
+        },
+        body,
+        cache: "no-store",
+      })
+      const responseBody = response.status === 204 ? null : await response.arrayBuffer()
+      return new NextResponse(responseBody, {
+        status: response.status,
+        headers: { "Content-Type": response.headers.get("Content-Type") ?? "application/json" },
+      })
+    }
+
     const response = await customerBackendFetch(`/${path.join("/")}${request.nextUrl.search}`, {
       method: request.method,
       body: body || undefined,
