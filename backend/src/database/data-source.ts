@@ -9,6 +9,9 @@ import { DataSource } from 'typeorm';
  */
 export const AppDataSource = new DataSource({
   type: 'postgres',
+  // GitHub's manual migration workflow supplies DATABASE_URL; local and
+  // Render app environments can continue to use the individual DB_* values.
+  ...(process.env.DATABASE_URL ? { url: process.env.DATABASE_URL } : {}),
   host: process.env.DB_HOST ?? '127.0.0.1',
   port: parseInt(process.env.DB_PORT ?? '5432', 10),
   database: process.env.DB_DATABASE ?? 'restaurant',
