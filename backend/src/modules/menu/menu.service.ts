@@ -20,6 +20,10 @@ import { Variant } from '../variants/entities/variant.entity';
 
 export interface MenuVersionResponse { version: string }
 
+// Bump when menu availability calculations change so POS clients discard
+// persisted IndexedDB data computed with the previous rules.
+const MENU_AVAILABILITY_VERSION = 2;
+
 function round4(value: number): number {
   return Math.round(value * 10_000) / 10_000;
 }
@@ -58,7 +62,9 @@ export class MenuService {
       if (tenantId !== null) qb.andWhere('x.tenant_id = :tenantId', { tenantId });
       return qb.getRawOne<{ count: string; updated: string | null }>();
     }));
-    return { version: rows.map((row) => `${row?.count ?? 0}:${row?.updated ?? ''}`).join('|') };
+    return {
+      version: `availability:${MENU_AVAILABILITY_VERSION}|${rows.map((row) => `${row?.count ?? 0}:${row?.updated ?? ''}`).join('|')}`,
+    };
   }
 
   async getBootstrap(outletId: number, includeAvailableQuantity = true) {
@@ -149,6 +155,7 @@ export class MenuService {
     }
 
     const recipesByVariant = new Map<number, FoodRecipe[]>();
+    const trackedVariantById = new Map(trackedVariants.map((variant) => [variant.id, variant]));
     for (const variant of trackedVariants) {
       const food = foodById.get(variant.foodId);
       let rows: FoodRecipe[] = [];
@@ -177,7 +184,7 @@ export class MenuService {
           const warehouseId = (categoryId ? warehouseByCategory.get(categoryId) : undefined) ?? defaultWarehouseId;
           result.set(
             variant.id,
-            ingredient && isTrackableIngredientType(ingredient.category.type)
+            ingredient
               ? Math.floor(warehouseId === null || warehouseId === undefined
                   ? 0
                   : stockByWarehouseIngredient.get(`${warehouseId}:${linkedId}`) ?? 0)
@@ -189,12 +196,16 @@ export class MenuService {
       recipesByVariant.set(variant.id, rows);
     }
 
-    const conversionPairs = [...recipesByVariant.values()].flatMap((rows) => rows.flatMap((recipe) => {
-      const ingredient = ingredientById.get(recipe.ingredientId);
-      return ingredient && isTrackableIngredientType(ingredient.category.type)
-        ? [{ fromUnitId: recipe.unitId, toUnitId: ingredient.baseUnitId }]
-        : [];
-    }));
+    const conversionPairs = [...recipesByVariant].flatMap(([variantId, rows]) => {
+      const variant = trackedVariantById.get(variantId);
+      return rows.flatMap((recipe) => {
+        const ingredient = ingredientById.get(recipe.ingredientId);
+        const directlyTracked = variant?.inventoryIngredientId === recipe.ingredientId;
+        return ingredient && (directlyTracked || isTrackableIngredientType(ingredient.category.type))
+          ? [{ fromUnitId: recipe.unitId, toUnitId: ingredient.baseUnitId }]
+          : [];
+      });
+    });
     const conversions = await this.unitsService.findConversionMultipliers(conversionPairs);
 
     for (const variant of trackedVariants) {
@@ -213,7 +224,8 @@ export class MenuService {
       const requiredByIngredient = new Map<number, number>();
       for (const recipe of rows) {
         const ingredient = ingredientById.get(recipe.ingredientId);
-        if (!ingredient || !isTrackableIngredientType(ingredient.category.type)) continue;
+        const directlyTracked = variant.inventoryIngredientId === recipe.ingredientId;
+        if (!ingredient || (!directlyTracked && !isTrackableIngredientType(ingredient.category.type))) continue;
         const key = `${recipe.unitId}:${ingredient.baseUnitId}`;
         const multiplier = recipe.unitId === ingredient.baseUnitId ? 1 : conversions.get(key);
         const required = multiplier === undefined
