@@ -21,6 +21,13 @@ export interface FoodCategory {
   updatedAt: string
 }
 
+export interface FoodCategoryWarehouseSelection {
+  warehouseId: number | null
+  effectiveWarehouseId: number | null
+  effectiveWarehouseName: string | null
+  usesDefault: boolean
+}
+
 export interface ListFoodCategoriesParams {
   page?: number
   limit?: number
@@ -44,6 +51,32 @@ export function useFoodCategory(id: number) {
     queryFn: () => apiClient<FoodCategory>(`/food-categories/${id}`),
     enabled: id > 0,
     staleTime: STALE_TIME.reference,
+  })
+}
+
+export function useFoodCategoryWarehouse(id: number, outletId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.foodCategories.warehouse(id, outletId ?? 0),
+    queryFn: () => apiClient<FoodCategoryWarehouseSelection>(
+      `/food-categories/${id}/warehouse?outletId=${outletId}`,
+    ),
+    enabled: id > 0 && outletId !== null,
+    staleTime: STALE_TIME.reference,
+  })
+}
+
+export function useSetFoodCategoryWarehouse(id: number, outletId: number | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (warehouseId: number | null) =>
+      apiClient<FoodCategoryWarehouseSelection>(`/food-categories/${id}/warehouse`, {
+        method: "PATCH",
+        body: JSON.stringify({ outletId, warehouseId }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.foodCategories.warehouse(id, outletId ?? 0) })
+      queryClient.invalidateQueries({ queryKey: ["menu"] })
+    },
   })
 }
 

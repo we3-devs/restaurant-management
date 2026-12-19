@@ -5,14 +5,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, QueryFailedError, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, In, QueryFailedError, Repository } from 'typeorm';
 import { PaginatedResponse } from '../../common/dto/paginated-response.interface';
 import { CreateFoodCategoryDto } from './dto/create-food-category.dto';
 import { ListFoodCategoriesQueryDto } from './dto/list-food-categories-query.dto';
 import { UpdateFoodCategoryDto } from './dto/update-food-category.dto';
 import { FoodCategory } from './entities/food-category.entity';
+import { FoodCategoryWarehouse } from './entities/food-category-warehouse.entity';
 import { TenantContext } from '../../common/tenant/tenant-context';
 import { scopedWhere, tenantFields } from '../../common/tenant/tenant-scope';
+import { WarehousesService } from '../warehouses/warehouses.service';
 
 export interface PublicFoodCategory {
   id: number;
@@ -25,7 +27,10 @@ export class FoodCategoriesService {
   constructor(
     @InjectRepository(FoodCategory)
     private readonly categoriesRepository: Repository<FoodCategory>,
+    @InjectRepository(FoodCategoryWarehouse)
+    private readonly categoryWarehousesRepository: Repository<FoodCategoryWarehouse>,
     private readonly tenantContext: TenantContext,
+    private readonly warehousesService: WarehousesService,
   ) {}
 
   /** Guest-facing category listing for /guest ordering — active categories only, trimmed fields. */
@@ -94,6 +99,77 @@ export class FoodCategoriesService {
       throw new NotFoundException(`Food category ${id} not found`);
     }
     return category;
+  }
+
+  async getWarehouseAssignmentsForOutlet(
+    outletId: number,
+    categoryIds: number[],
+  ): Promise<Map<number, number>> {
+    if (categoryIds.length === 0) return new Map();
+    const assignments = await this.categoryWarehousesRepository.find({
+      where: scopedWhere(this.tenantContext, {
+        outletId,
+        foodCategoryId: In([...new Set(categoryIds)]),
+      }),
+    });
+    return new Map(
+      assignments.map((assignment) => [assignment.foodCategoryId, assignment.warehouseId]),
+    );
+  }
+
+  async getWarehouseSelection(categoryId: number, outletId: number) {
+    await this.findOne(categoryId);
+    const assignment = await this.categoryWarehousesRepository.findOne({
+      where: scopedWhere(this.tenantContext, { outletId, foodCategoryId: categoryId }),
+    });
+    const warehouse = assignment
+      ? await this.warehousesService.findOne(assignment.warehouseId)
+      : await this.warehousesService.findDefaultForOutlet(outletId).catch(() => null);
+
+    return {
+      warehouseId: assignment?.warehouseId ?? null,
+      effectiveWarehouseId: warehouse?.id ?? null,
+      effectiveWarehouseName: warehouse?.name ?? null,
+      usesDefault: assignment === null,
+    };
+  }
+
+  async setWarehouseSelection(
+    categoryId: number,
+    outletId: number,
+    warehouseId: number | null,
+  ) {
+    await this.findOne(categoryId);
+    const where = scopedWhere(this.tenantContext, { outletId, foodCategoryId: categoryId });
+    const current = await this.categoryWarehousesRepository.findOne({ where });
+
+    if (warehouseId === null) {
+      if (current) await this.categoryWarehousesRepository.remove(current);
+      return this.getWarehouseSelection(categoryId, outletId);
+    }
+
+    const warehouse = await this.warehousesService.findOne(warehouseId);
+    if (warehouse.outletId !== outletId) {
+      throw new BadRequestException('The warehouse must belong to the selected outlet');
+    }
+    if (!warehouse.isActive) {
+      throw new BadRequestException('An inactive warehouse cannot be assigned to a food category');
+    }
+
+    if (current) {
+      current.warehouseId = warehouseId;
+      await this.categoryWarehousesRepository.save(current);
+    } else {
+      await this.categoryWarehousesRepository.save(
+        this.categoryWarehousesRepository.create({
+          outletId,
+          foodCategoryId: categoryId,
+          warehouseId,
+          ...tenantFields(this.tenantContext),
+        }),
+      );
+    }
+    return this.getWarehouseSelection(categoryId, outletId);
   }
 
   async create(dto: CreateFoodCategoryDto): Promise<FoodCategory> {

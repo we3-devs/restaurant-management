@@ -1,4 +1,5 @@
 import './config/load-env';
+import { randomUUID } from 'node:crypto';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -21,7 +22,7 @@ async function bootstrap() {
     logger:
       process.env.NODE_ENV !== 'production'
         ? ['debug', 'error', 'log', 'warn', 'verbose']
-        : ['error', 'warn'],
+        : ['error', 'warn', 'log'],
   });
 
   // Without this, NestJS never runs its shutdown lifecycle on SIGTERM/SIGINT,
@@ -42,6 +43,59 @@ async function bootstrap() {
   app.set('trust proxy', configService.get('app', { infer: true })!.trustProxyHops);
 
   app.useLogger(app.get(Logger));
+  // Emit one structured completion record per API request. The path excludes
+  // query strings and request bodies/credentials are never logged.
+  app.use((req, res, next) => {
+    if (
+      process.env.HTTP_REQUEST_LOGGING === 'false' ||
+      !req.path.startsWith('/api/')
+    ) {
+      next();
+      return;
+    }
+
+    const requestId = randomUUID().slice(0, 8);
+    const startedAt = process.hrtime.bigint();
+    (req as typeof req & { requestId?: string }).requestId = requestId;
+    let logged = false;
+
+    const logRequest = (aborted: boolean) => {
+      if (logged) return;
+      logged = true;
+
+      const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+      const statusCode = res.statusCode;
+      const issueTypes: string[] = [];
+      if (aborted) issueTypes.push('client_disconnect');
+      if (statusCode >= 500) issueTypes.push('server_error');
+      else if (statusCode >= 400) issueTypes.push('client_error');
+      if (durationMs >= 1_000) issueTypes.push('slow_request');
+
+      const record = {
+        event: 'http.request',
+        requestId,
+        method: req.method,
+        path: req.path,
+        statusCode,
+        durationMs: Math.round(durationMs),
+        issueTypes,
+        ip: req.ip,
+        tenantSlug: req.get('x-tenant-slug') ?? undefined,
+        timestamp: new Date().toISOString(),
+      };
+      const line = JSON.stringify(record);
+
+      if (statusCode >= 500 || aborted) console.error(line);
+      else if (statusCode >= 400 || issueTypes.includes('slow_request')) console.warn(line);
+      else console.log(line);
+    };
+
+    res.once('finish', () => logRequest(false));
+    res.once('close', () => {
+      if (!res.writableFinished) logRequest(true);
+    });
+    next();
+  });
   app.setGlobalPrefix('api');
   app.use(helmet());
   // Branding files are public and consumed by separate app origins, including

@@ -247,3 +247,7 @@
     letter-spacing: -0.01em;
   }
 }
+
+[data-slot="dialog-content"][data-has-close] > [data-slot="dialog-header"] {
+  padding-right: 2.5rem;
+}

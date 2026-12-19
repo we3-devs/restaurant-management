@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FoodCategory } from '../food-categories/entities/food-category.entity';
+import { FoodCategoryWarehouse } from '../food-categories/entities/food-category-warehouse.entity';
+import { FoodCategoriesModule } from '../food-categories/food-categories.module';
 import { Food } from '../foods/entities/food.entity';
 import { FoodVariant } from '../food-variants/entities/food-variant.entity';
 import { SubVariant } from '../variants/entities/sub-variant.entity';
@@ -17,7 +19,7 @@ import { MenuController } from './menu.controller';
 import { MenuService } from './menu.service';
 
 @Module({
-  imports: [AuthModule, WarehousesModule, DiningTablesModule, UnitsModule, TypeOrmModule.forFeature([Food, FoodCategory, FoodVariant, FoodRecipe, UnitConversion, Ingredient, WarehouseIngredientStock, Variant, SubVariant])],
+  imports: [AuthModule, WarehousesModule, FoodCategoriesModule, DiningTablesModule, UnitsModule, TypeOrmModule.forFeature([Food, FoodCategory, FoodCategoryWarehouse, FoodVariant, FoodRecipe, UnitConversion, Ingredient, WarehouseIngredientStock, Variant, SubVariant])],
   controllers: [MenuController],
   providers: [MenuService],
 })

@@ -25,10 +25,11 @@ export interface ListWarehousesParams {
   outletId?: number
 }
 
-export function useWarehouses(params: ListWarehousesParams = {}) {
+export function useWarehouses(params: ListWarehousesParams = {}, enabled = true) {
   return useQuery({
     queryKey: queryKeys.warehouses.list(params),
     queryFn: () => apiClient<PaginatedResponse<Warehouse>>(`/warehouses${toQueryString(params)}`),
+    enabled,
     placeholderData: keepPreviousData,
     staleTime: STALE_TIME.reference,
   })

@@ -80,15 +80,76 @@ export class PushService {
             payload,
           );
         } catch (error) {
-          const statusCode = (error as { statusCode?: number }).statusCode;
+          const pushError = this.describePushError(error);
+          const statusCode = pushError.statusCode;
           if (statusCode === 404 || statusCode === 410) {
             // Subscription expired or was revoked by the browser — stop retrying it.
-            await this.subscriptionRepo.delete({ id: sub.id });
+            try {
+              await this.subscriptionRepo.delete({ id: sub.id });
+            } catch (deleteError) {
+              this.logger.error(JSON.stringify({
+                event: 'push.subscription_cleanup_failed',
+                subscriptionId: sub.id,
+                userId,
+                app: sub.app,
+                providerError: pushError,
+                cleanupError: this.describePushError(deleteError),
+              }));
+            }
             return;
           }
-          this.logger.error(`Failed to send push to subscription ${sub.id}: ${(error as Error).message}`);
+          this.logger.error(JSON.stringify({
+            event: 'push.delivery_failed',
+            subscriptionId: sub.id,
+            userId,
+            app: sub.app,
+            ...pushError,
+          }), pushError.stack);
         }
       }),
     );
+  }
+
+  /** Keep provider diagnostics while never logging the subscription endpoint or keys. */
+  private describePushError(error: unknown): {
+    name: string;
+    message: string;
+    statusCode?: number;
+    body?: string;
+    responseHeaders?: Record<string, string>;
+    stack?: string;
+  } {
+    const value = error instanceof Error ? error : new Error(String(error));
+    const providerError = error && typeof error === 'object'
+      ? error as { statusCode?: unknown; body?: unknown; headers?: unknown }
+      : {};
+    const statusCode = typeof providerError.statusCode === 'number'
+      ? providerError.statusCode
+      : undefined;
+    const body = typeof providerError.body === 'string'
+      ? providerError.body.slice(0, 2_000)
+      : providerError.body === undefined
+        ? undefined
+        : JSON.stringify(providerError.body).slice(0, 2_000);
+
+    // Allowlist response headers to avoid logging credentials or unrelated data.
+    const safeHeaderNames = new Set(['content-type', 'retry-after', 'date', 'server']);
+    const responseHeaders: Record<string, string> = {};
+    if (providerError.headers && typeof providerError.headers === 'object') {
+      for (const [name, headerValue] of Object.entries(providerError.headers)) {
+        if (safeHeaderNames.has(name.toLowerCase()) && typeof headerValue === 'string') {
+          responseHeaders[name.toLowerCase()] = headerValue;
+        }
+      }
+    }
+
+    return {
+      name: value.name,
+      message: value.message,
+      ...(statusCode === undefined ? {} : { statusCode }),
+      ...(body === undefined ? {} : { body }),
+      ...(Object.keys(responseHeaders).length === 0 ? {} : { responseHeaders }),
+      ...(value.stack === undefined ? {} : { stack: value.stack }),
+    };
   }
 }

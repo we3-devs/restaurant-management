@@ -19,6 +19,8 @@ const DRAG_THRESHOLD = 4
 // Kept clear of the viewport edge, in both the default corner and wherever
 // the bubble gets dragged to.
 const EDGE_MARGIN = 8
+// Leave the bottom edge clear for fixed pagination and mobile navigation.
+const BOTTOM_CLEARANCE = 76
 const POSITION_STORAGE_KEY = "assistant-bubble-position"
 
 type BubblePosition = { right: number; bottom: number }
@@ -31,9 +33,10 @@ const BUBBLE_SIZE = 48
 function clampPosition(right: number, bottom: number, width: number, height: number): BubblePosition {
   const maxRight = Math.max(window.innerWidth - width - EDGE_MARGIN, EDGE_MARGIN)
   const maxBottom = Math.max(window.innerHeight - height - EDGE_MARGIN, EDGE_MARGIN)
+  const minBottom = Math.min(BOTTOM_CLEARANCE, maxBottom)
   return {
     right: Math.min(Math.max(right, EDGE_MARGIN), maxRight),
-    bottom: Math.min(Math.max(bottom, EDGE_MARGIN), maxBottom),
+    bottom: Math.min(Math.max(bottom, minBottom), maxBottom),
   }
 }
 
@@ -156,18 +159,15 @@ export function DashboardAssistantChatbot() {
     const { right, bottom } = clampPosition(state.startRight - dx, state.startBottom - dy, BUBBLE_SIZE, BUBBLE_SIZE)
     state.lastRight = right
     state.lastBottom = bottom
-    // Coalesce to one store update per animation frame instead of one per
-    // pointermove (which can fire hundreds of times a second on a
-    // high-poll-rate mouse — that's what made the drag feel laggy). Writing
-    // straight to the DOM node instead of going through React state was
-    // tried and reverted: any unrelated re-render of this component (e.g.
-    // the message list, an outlet-context update) redraws the container from
-    // React's last-known position, fighting the direct DOM write and making
-    // the bubble jump.
+    // Keep pointer movement out of React renders; update the element once per frame.
     if (state.rafId === null) {
       state.rafId = requestAnimationFrame(() => {
         state.rafId = null
-        updateBubblePosition({ right: state.lastRight, bottom: state.lastBottom })
+        const element = containerRef.current
+        if (element) {
+          element.style.right = `${state.lastRight}px`
+          element.style.bottom = `${state.lastBottom}px`
+        }
       })
     }
   }
@@ -181,6 +181,10 @@ export function DashboardAssistantChatbot() {
     }
     if (!state.moved) return
     const next = { right: state.lastRight, bottom: state.lastBottom }
+    if (containerRef.current) {
+      containerRef.current.style.right = `${next.right}px`
+      containerRef.current.style.bottom = `${next.bottom}px`
+    }
     updateBubblePosition(next)
     try {
       localStorage.setItem(POSITION_STORAGE_KEY, JSON.stringify(next))
@@ -235,14 +239,14 @@ export function DashboardAssistantChatbot() {
   return (
     <div
       ref={containerRef}
-      className="fixed right-4 bottom-4 z-50 sm:right-6 sm:bottom-6"
+      className="fixed right-4 bottom-20 z-50 sm:right-6 sm:bottom-24"
       style={position ? { right: position.right, bottom: position.bottom } : undefined}
     >
       {open && (
-        <Card className="mb-3 flex h-[min(680px,calc(100dvh-2rem))] w-[560px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden bg-card shadow-popover">
+        <Card className="mb-3 flex h-[min(680px,calc(100dvh-7rem))] w-[560px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden bg-card shadow-popover">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-            <div><CardTitle className="text-base">Restra AI</CardTitle><p className="text-xs text-muted-foreground">Your restaurant’s smart sidekick</p></div>
-            <div className="flex items-center gap-1">
+            <div className="min-w-0"><CardTitle className="text-base">Restra AI</CardTitle><p className="text-xs text-muted-foreground">Your restaurant’s smart sidekick</p></div>
+            <div className="flex shrink-0 items-center gap-1">
               {messages.length > 0 && <Button variant="ghost" size="icon" onClick={() => { setMessages([]); setMessage("") }} aria-label="Clear conversation"><Trash2Icon /></Button>}
               <Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Close assistant"><XIcon /></Button>
             </div>

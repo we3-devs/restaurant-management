@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import Link, { useLinkStatus } from "next/link"
 import { usePathname } from "next/navigation"
 import { ChevronDown, type LucideIcon } from "lucide-react"
@@ -102,12 +102,15 @@ function NavSection({
   onToggle: () => void
 }) {
   const Icon = group.icon
+  const linksId = useId()
 
   return (
     <div className="flex flex-col" data-nav-group={group.label}>
       <button
         type="button"
         onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={linksId}
         className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
       >
         <Icon className="size-3.5 shrink-0" />
@@ -115,8 +118,9 @@ function NavSection({
         <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-180")} />
       </button>
       <div
+        id={linksId}
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-300 ease-out",
+          "grid transition-[grid-template-rows,opacity] duration-150 ease-out motion-reduce:transition-none",
           open ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0",
         )}
       >

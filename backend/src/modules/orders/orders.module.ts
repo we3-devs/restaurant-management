@@ -5,6 +5,7 @@ import { CustomerCreditModule } from '../customer-credit/customer-credit.module'
 import { CustomersModule } from '../customers/customers.module';
 import { DiningTablesModule } from '../dining-tables/dining-tables.module';
 import { FoodVariantsModule } from '../food-variants/food-variants.module';
+import { FoodCategoriesModule } from '../food-categories/food-categories.module';
 import { FoodsModule } from '../foods/foods.module';
 import { IngredientsModule } from '../ingredients/ingredients.module';
 import { InventoryStockModule } from '../inventory-stock/inventory-stock.module';
@@ -56,6 +57,7 @@ import { TableSessionOpenController } from './table-session-open.controller';
     DiningTablesModule,
     FoodsModule,
     FoodVariantsModule,
+    FoodCategoriesModule,
     // Circular, all three: IngredientsModule -> InventoryStockModule ->
     // KitchenTicketsModule -> OrdersModule closes a load-time loop (see the
     // note in FoodsModule). Without forwardRef these resolve to `undefined`

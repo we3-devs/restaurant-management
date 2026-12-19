@@ -13,9 +13,13 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { OutletAccessService } from '../auth/outlet-access.service';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
+import { User } from '../users/entities/user.entity';
 import { CreateFoodCategoryDto } from './dto/create-food-category.dto';
 import { ListFoodCategoriesQueryDto } from './dto/list-food-categories-query.dto';
+import { SetFoodCategoryWarehouseDto } from './dto/set-food-category-warehouse.dto';
 import { UpdateFoodCategoryDto } from './dto/update-food-category.dto';
 import { FoodCategoriesService } from './food-categories.service';
 
@@ -23,7 +27,10 @@ import { FoodCategoriesService } from './food-categories.service';
 @ApiBearerAuth()
 @Controller('food-categories')
 export class FoodCategoriesController {
-  constructor(private readonly foodCategoriesService: FoodCategoriesService) {}
+  constructor(
+    private readonly foodCategoriesService: FoodCategoriesService,
+    private readonly outletAccess: OutletAccessService,
+  ) {}
 
   @Get()
   @RequirePermissions('food-categories.view')
@@ -51,6 +58,34 @@ export class FoodCategoriesController {
   @ApiOperation({ summary: 'Gets a food category' })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.foodCategoriesService.findOne(id);
+  }
+
+  @Get(':id/warehouse')
+  @RequirePermissions('food-categories.view')
+  @ApiOperation({ summary: 'Gets the warehouse used for a food category at an outlet' })
+  async getWarehouseSelection(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('outletId', ParseIntPipe) outletId: number,
+    @CurrentUser() user: User,
+  ) {
+    await this.outletAccess.assertOutletAccess(user.id, outletId);
+    return this.foodCategoriesService.getWarehouseSelection(id, outletId);
+  }
+
+  @Patch(':id/warehouse')
+  @RequirePermissions('food-categories.manage')
+  @ApiOperation({ summary: 'Sets or resets the stock warehouse for a food category at an outlet' })
+  async setWarehouseSelection(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SetFoodCategoryWarehouseDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.outletAccess.assertOutletAccess(user.id, dto.outletId);
+    return this.foodCategoriesService.setWarehouseSelection(
+      id,
+      dto.outletId,
+      dto.warehouseId ?? null,
+    );
   }
 
   @Post()
