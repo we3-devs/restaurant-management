@@ -49,9 +49,6 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // Bind login to the verified staff hostname. Middleware normally adds
-    // this header, but route handlers must not depend on that rewrite being
-    // visible in every deployed Next runtime.
     const tenantSlug = tenantHeaders(request).get("x-tenant-slug")
 
     const backendResponse = await fetch(`${backendUrl()}/api/auth/login`, {

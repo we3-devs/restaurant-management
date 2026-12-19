@@ -9,6 +9,12 @@ import { Button } from "./button"
 function setOpen(open: boolean) {
   document.getElementById("dashboard-sidebar")?.classList.toggle("-translate-x-full", !open)
   document.getElementById("dashboard-sidebar-backdrop")?.classList.toggle("hidden", !open)
+  document.getElementById("dashboard-sidebar-toggle")?.setAttribute("aria-expanded", String(open))
+  if (open) {
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>("#dashboard-sidebar nav button, #dashboard-sidebar nav a")?.focus()
+    })
+  }
 }
 
 /** Sidebar visibility lives in the DOM directly (see setOpen) since the sidebar and this toggle are siblings under a server component layout — no shared client state to lift it into. */
@@ -20,19 +26,23 @@ export function MobileNavToggle() {
   }, [pathname])
 
   useEffect(() => {
-    const backdrop = document.getElementById("dashboard-sidebar-backdrop")
-    const close = () => setOpen(false)
-    backdrop?.addEventListener("click", close)
-    return () => backdrop?.removeEventListener("click", close)
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false)
+        document.getElementById("dashboard-sidebar-toggle")?.focus()
+      }
+    }
+    window.addEventListener("keydown", closeOnEscape)
+    return () => window.removeEventListener("keydown", closeOnEscape)
   }, [])
 
   function toggle() {
-    const isOpen = !document.getElementById("dashboard-sidebar")?.classList.contains("-translate-x-full")
+    const isOpen = document.getElementById("dashboard-sidebar-toggle")?.getAttribute("aria-expanded") === "true"
     setOpen(!isOpen)
   }
 
   return (
-    <Button variant="ghost" size="icon-sm" className="lg:hidden" aria-label="Toggle navigation" onClick={toggle}>
+    <Button id="dashboard-sidebar-toggle" variant="ghost" size="icon-sm" className="lg:hidden" aria-label="Toggle navigation" aria-controls="dashboard-sidebar" aria-expanded="false" onClick={toggle}>
       <MenuIcon />
     </Button>
   )

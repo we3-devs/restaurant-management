@@ -27,7 +27,8 @@ export class TimingInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const request = context.switchToHttp().getRequest<Request>();
     const response = context.switchToHttp().getResponse();
-    const requestId = uuidv4().substring(0, 8);
+    const requestId =
+      (request['requestId'] as string | undefined) ?? uuidv4().substring(0, 8);
     const [seconds, nanos] = process.hrtime();
     const startTimeUs = seconds * 1_000_000 + Math.round(nanos / 1_000);
 
