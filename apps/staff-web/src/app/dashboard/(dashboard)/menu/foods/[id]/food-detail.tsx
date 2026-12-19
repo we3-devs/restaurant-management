@@ -43,6 +43,7 @@ import {
 import { useIngredients } from "@/hooks/use-ingredients"
 import { useOutlets } from "@/hooks/use-outlets"
 import { useUnits } from "@/hooks/use-units"
+import { useFoodVariants } from "@rms/api-client/hooks/use-food-variants"
 import { usePageTitle } from "@rms/ui/use-page-title"
 import {
   FOOD_ITEM_TYPES,
@@ -334,22 +335,26 @@ export function FoodDetail({ foodId }: { foodId: number }) {
 
 function FoodRecipes({ foodId }: { foodId: number }) {
   const { data: recipes } = useFoodRecipes(foodId)
+  const { data: foodVariants } = useFoodVariants({ foodId, limit: 100 })
   const { data: ingredients } = useIngredients({ limit: 100 })
   const { data: units } = useUnits({ limit: 100 })
   const addRecipe = useAddFoodRecipe(foodId)
   const removeRecipe = useRemoveFoodRecipe(foodId)
 
   const [ingredientId, setIngredientId] = useState("")
+  const [foodVariantId, setFoodVariantId] = useState("")
   const [unitId, setUnitId] = useState("")
   const [quantity, setQuantity] = useState("")
 
   const ingredientName = (id: number) => ingredients?.data.find((i) => i.id === id)?.name ?? "Loading…"
   const unitName = (id: number) => units?.data.find((u) => u.id === id)?.shortName ?? "Loading…"
+  const foodVariantName = (id: number) => foodVariants?.data.find((item) => item.id === id)?.name ?? `Variant #${id}`
 
   async function handleAdd() {
     if (!ingredientId || !unitId || !quantity) return
     try {
       await addRecipe.mutateAsync({
+        ...(foodVariantId ? { foodVariantId: Number(foodVariantId) } : {}),
         ingredientId: Number(ingredientId),
         unitId: Number(unitId),
         quantity: Number(quantity),
@@ -357,6 +362,7 @@ function FoodRecipes({ foodId }: { foodId: number }) {
       })
       toast.success("Recipe row added")
       setIngredientId("")
+      setFoodVariantId("")
       setUnitId("")
       setQuantity("")
     } catch (error) {
@@ -380,8 +386,8 @@ function FoodRecipes({ foodId }: { foodId: number }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Only used when &quot;Recipe enabled&quot; is checked above — each row reserves that much of the
-          ingredient (in its own unit) per unit of this food ordered.
+          Each row is the amount consumed per sale. Choose a size for different usage per variant, such as 60 ml for a
+          60ML pour. Leave size unset only when every size consumes the same amount.
         </p>
         <div className="space-y-2">
           {(recipes ?? []).length === 0 && <p className="text-sm text-muted-foreground">No recipe rows.</p>}
@@ -391,7 +397,7 @@ function FoodRecipes({ foodId }: { foodId: number }) {
               <span className="text-sm">
                 {recipe.quantity} {unitName(recipe.unitId)}
               </span>
-              {recipe.foodVariantId && <Badge variant="outline">variant #{recipe.foodVariantId}</Badge>}
+              {recipe.foodVariantId && <Badge variant="outline">{foodVariantName(recipe.foodVariantId)}</Badge>}
               <Button variant="ghost" size="sm" onClick={() => handleRemove(recipe.id)}>
                 Remove
               </Button>
@@ -400,6 +406,20 @@ function FoodRecipes({ foodId }: { foodId: number }) {
         </div>
 
         <div className="flex items-end gap-2">
+          <div className="w-40 space-y-1.5">
+            <label className="text-sm font-medium">Size</label>
+            <Select value={foodVariantId || "all"} onValueChange={(value) => setFoodVariantId(value === "all" ? "" : value ?? "")}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="All sizes" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All sizes</SelectItem>
+                {foodVariants?.data.filter((item) => item.isActive).map((item) => (
+                  <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="flex-1 space-y-1.5">
             <label className="text-sm font-medium">Ingredient</label>
             <Select value={ingredientId} onValueChange={(value) => setIngredientId(value ?? "")}>

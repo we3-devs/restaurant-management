@@ -210,7 +210,10 @@ export function useAddFoodRecipe(foodId: number) {
   return useMutation({
     mutationFn: (input: CreateFoodRecipeInput) =>
       apiClient<FoodRecipe>(`/foods/${foodId}/recipes`, { method: "POST", body: JSON.stringify(input) }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.foods.recipes(foodId) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.foods.recipes(foodId) })
+      queryClient.invalidateQueries({ queryKey: ["menu"] })
+    },
   })
 }
 
@@ -219,7 +222,10 @@ export function useRemoveFoodRecipe(foodId: number) {
   return useMutation({
     mutationFn: (recipeId: number) =>
       apiClient<void>(`/foods/${foodId}/recipes/${recipeId}`, { method: "DELETE" }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.foods.recipes(foodId) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.foods.recipes(foodId) })
+      queryClient.invalidateQueries({ queryKey: ["menu"] })
+    },
   })
 }
 

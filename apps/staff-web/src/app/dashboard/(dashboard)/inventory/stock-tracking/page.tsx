@@ -259,8 +259,8 @@ export default function StockTrackingPage() {
                     />
                     <p className="text-xs text-muted-foreground">
                       {current.shareStock
-                        ? "One stock for every ticked size — selling any of them takes one off it."
-                        : "Every ticked size has its own stock, like Coke 1L and Coke 1.5L."}
+                        ? "Sizes share one stock item. Without a size recipe, each sale consumes one base unit; add a per-size recipe to consume its ml amount."
+                        : "Every ticked size has its own stock item, like Coke 1L and Coke 1.5L. Add a size recipe when one sale consumes a measured amount."}
                     </p>
                     <ul className="space-y-0.5">
                       {items.map((item) => {
