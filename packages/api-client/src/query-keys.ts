@@ -66,6 +66,8 @@ export const queryKeys = {
     lists: () => [...queryKeys.foodCategories.all, "list"] as const,
     list: (params?: unknown) => [...queryKeys.foodCategories.lists(), params] as const,
     detail: (id: number) => [...queryKeys.foodCategories.all, "detail", id] as const,
+    warehouse: (id: number, outletId: number) =>
+      [...queryKeys.foodCategories.all, "warehouse", id, outletId] as const,
   },
   foods: {
     all: ["foods"] as const,

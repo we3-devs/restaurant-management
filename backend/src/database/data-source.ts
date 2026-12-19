@@ -16,10 +16,13 @@ export const AppDataSource = new DataSource({
   password: process.env.DB_PASSWORD ?? '',
   synchronize: false,
   entities: ['src/modules/**/*.entity.ts'],
-  // Migrations live in the repo-root typeorm/ folder (gitignored), outside the
-  // backend package entirely. Resolved from __dirname rather than a
-  // cwd-relative glob so the CLI works regardless of the invoking directory.
-  migrations: [join(__dirname, '..', '..', '..', 'typeorm', 'migrations', '*.ts')],
+  // Legacy migrations live in the repo-root typeorm/ folder. New app-owned
+  // migrations live beside this DataSource under src/database/migrations.
+  // Resolve both from __dirname so the CLI works from any working directory.
+  migrations: [
+    join(__dirname, '..', '..', '..', 'typeorm', 'migrations', '*.ts'),
+    join(__dirname, 'migrations', '*.ts'),
+  ],
   // The Laravel schema already owns a "migrations" table (its own tracker,
   // incompatible schema) — TypeORM must track its own migrations elsewhere.
   migrationsTableName: 'typeorm_migrations',

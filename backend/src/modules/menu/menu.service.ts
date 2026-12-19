@@ -4,6 +4,8 @@ import { In, Repository } from 'typeorm';
 import { scopedWhere } from '../../common/tenant/tenant-scope';
 import { TenantContext } from '../../common/tenant/tenant-context';
 import { FoodCategory } from '../food-categories/entities/food-category.entity';
+import { FoodCategoryWarehouse } from '../food-categories/entities/food-category-warehouse.entity';
+import { FoodCategoriesService } from '../food-categories/food-categories.service';
 import { Food } from '../foods/entities/food.entity';
 import { FoodRecipe } from '../foods/entities/food-recipe.entity';
 import { FoodVariant } from '../food-variants/entities/food-variant.entity';
@@ -27,6 +29,7 @@ export class MenuService {
   constructor(
     @InjectRepository(Food) private readonly foods: Repository<Food>,
     @InjectRepository(FoodCategory) private readonly categories: Repository<FoodCategory>,
+    @InjectRepository(FoodCategoryWarehouse) private readonly categoryWarehouses: Repository<FoodCategoryWarehouse>,
     @InjectRepository(FoodVariant) private readonly foodVariants: Repository<FoodVariant>,
     @InjectRepository(FoodRecipe) private readonly recipes: Repository<FoodRecipe>,
     @InjectRepository(UnitConversion) private readonly conversions: Repository<UnitConversion>,
@@ -37,6 +40,7 @@ export class MenuService {
     private readonly warehousesService: WarehousesService,
     private readonly unitsService: UnitsService,
     private readonly tenantContext: TenantContext,
+    private readonly foodCategoriesService: FoodCategoriesService,
   ) {}
 
   async getVersion(): Promise<MenuVersionResponse> {
@@ -45,6 +49,7 @@ export class MenuService {
       this.foods, this.categories, this.foodVariants, this.variants,
       this.subVariants,
       this.stocks,
+      this.categoryWarehouses,
       this.recipes,
       this.conversions,
       this.ingredients,
@@ -100,14 +105,20 @@ export class MenuService {
     );
     if (trackedVariants.length === 0) return result;
 
-    let warehouse;
-    try { warehouse = await this.warehousesService.findDefaultForOutlet(outletId); } catch {
+    const categoryIds = trackedVariants
+      .map((variant) => foodById.get(variant.foodId)?.foodCategoryId)
+      .filter((id): id is number => id !== null && id !== undefined);
+    const warehouseByCategory = await this.foodCategoriesService.getWarehouseAssignmentsForOutlet(outletId, categoryIds);
+    let defaultWarehouseId: number | null = null;
+    try { defaultWarehouseId = (await this.warehousesService.findDefaultForOutlet(outletId)).id; } catch { /* category-specific assignments can still serve their items */ }
+    const stockWarehouseIds = [...new Set([...warehouseByCategory.values(), ...(defaultWarehouseId === null ? [] : [defaultWarehouseId])])];
+    if (stockWarehouseIds.length === 0) {
       for (const variant of trackedVariants) result.set(variant.id, 0);
       return result;
     }
 
     const [stocks, recipes] = await Promise.all([
-      this.stocks.find({ where: scopedWhere(this.tenantContext, { warehouseId: warehouse.id }) }),
+      this.stocks.find({ where: scopedWhere(this.tenantContext, { warehouseId: In(stockWarehouseIds) }) }),
       this.recipes.find({
         where: scopedWhere(this.tenantContext, {
           foodId: In([...new Set(trackedVariants.map((variant) => variant.foodId))]),
@@ -115,8 +126,8 @@ export class MenuService {
         }),
       }),
     ]);
-    const stockByIngredient = new Map(stocks.map((stock) => [
-      stock.ingredientId,
+    const stockByWarehouseIngredient = new Map(stocks.map((stock) => [
+      `${stock.warehouseId}:${stock.ingredientId}`,
       Math.max(0, Number(stock.quantity) - Number(stock.reservedQuantity)),
     ]));
     const ingredientIds = [...new Set([
@@ -162,10 +173,14 @@ export class MenuService {
         rows = specific ? [specific] : general ? [general] : [];
         if (rows.length === 0) {
           const ingredient = ingredientById.get(linkedId);
+          const categoryId = foodById.get(variant.foodId)?.foodCategoryId;
+          const warehouseId = (categoryId ? warehouseByCategory.get(categoryId) : undefined) ?? defaultWarehouseId;
           result.set(
             variant.id,
             ingredient && isTrackableIngredientType(ingredient.category.type)
-              ? Math.floor(stockByIngredient.get(linkedId) ?? 0)
+              ? Math.floor(warehouseId === null || warehouseId === undefined
+                  ? 0
+                  : stockByWarehouseIngredient.get(`${warehouseId}:${linkedId}`) ?? 0)
               : 0,
           );
           continue;
@@ -183,6 +198,17 @@ export class MenuService {
     const conversions = await this.unitsService.findConversionMultipliers(conversionPairs);
 
     for (const variant of trackedVariants) {
+      const categoryId = foodById.get(variant.foodId)?.foodCategoryId;
+      const warehouseId = (categoryId ? warehouseByCategory.get(categoryId) : undefined) ?? defaultWarehouseId;
+      const stockByIngredient = new Map<number, number>();
+      if (warehouseId !== null && warehouseId !== undefined) {
+        for (const ingredientId of ingredientIds) {
+          stockByIngredient.set(
+            ingredientId,
+            stockByWarehouseIngredient.get(`${warehouseId}:${ingredientId}`) ?? 0,
+          );
+        }
+      }
       const rows = recipesByVariant.get(variant.id) ?? [];
       const requiredByIngredient = new Map<number, number>();
       for (const recipe of rows) {

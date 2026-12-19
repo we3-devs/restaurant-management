@@ -30,6 +30,7 @@ import { OpenTableSessionDto } from '../table-sessions/dto/open-table-session.dt
 import { TableSession } from '../table-sessions/entities/table-session.entity';
 import { FoodVariant } from '../food-variants/entities/food-variant.entity';
 import { FoodVariantsService } from '../food-variants/food-variants.service';
+import { FoodCategoriesService } from '../food-categories/food-categories.service';
 import { Food } from '../foods/entities/food.entity';
 import { FoodsService } from '../foods/foods.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -159,6 +160,7 @@ export class OrdersService {
     private readonly reservationsService: ReservationsService,
     private readonly diningTablesService: DiningTablesService,
     private readonly foodsService: FoodsService,
+    private readonly foodCategoriesService: FoodCategoriesService,
     private readonly foodVariantsService: FoodVariantsService,
     private readonly outletDepartmentsService: OutletDepartmentsService,
     private readonly ingredientsService: IngredientsService,
@@ -2796,12 +2798,27 @@ export class OrdersService {
     if (items.length === 0) return;
 
     const itemIds = items.map((item) => item.id);
-    const [allExisting, warehouse] = await Promise.all([
-      this.reservationsRepository.find({
-        where: { orderItemId: In(itemIds), status: 'reserved' },
-      }),
-      this.warehousesService.findDefaultForOutlet(order.outletId),
-    ]);
+    const allExisting = await this.reservationsRepository.find({
+      where: { orderItemId: In(itemIds), status: 'reserved' },
+    });
+    const categoryIds = items
+      .map((item) => foodById.get(item.foodId)?.foodCategoryId)
+      .filter((id): id is number => id !== null && id !== undefined);
+    const warehouseByCategory = await this.foodCategoriesService.getWarehouseAssignmentsForOutlet(
+      order.outletId,
+      categoryIds,
+    );
+    const needsDefault = items.some((item) => {
+      const categoryId = foodById.get(item.foodId)?.foodCategoryId;
+      return categoryId === null || categoryId === undefined || !warehouseByCategory.has(categoryId);
+    });
+    const defaultWarehouseId = needsDefault
+      ? (await this.warehousesService.findDefaultForOutlet(order.outletId)).id
+      : null;
+    const warehouseByItemId = new Map(items.map((item) => {
+      const categoryId = foodById.get(item.foodId)?.foodCategoryId;
+      return [item.id, (categoryId ? warehouseByCategory.get(categoryId) : undefined) ?? defaultWarehouseId!] as const;
+    }));
 
     const existingByItemId = new Map<number, OrderItemIngredientReservation[]>();
     for (const reservation of allExisting) {
@@ -2873,11 +2890,13 @@ export class OrdersService {
         const existingByIngredient = new Map(
           existing.map((reservation) => [reservation.ingredientId, reservation]),
         );
+        const destinationWarehouseId = warehouseByItemId.get(item.id)!;
 
         for (const reservation of existing) {
-          if (!required.has(reservation.ingredientId)) {
+          if (!required.has(reservation.ingredientId) || reservation.warehouseId !== destinationWarehouseId) {
             addDelta(reservation.warehouseId, reservation.ingredientId, -reservation.reservedQuantity);
             await reservationRepo.remove(reservation);
+            existingByIngredient.delete(reservation.ingredientId);
           }
         }
 
@@ -2886,7 +2905,7 @@ export class OrdersService {
           const currentReserved = existingReservation?.reservedQuantity ?? 0;
           const delta = round4(requiredQty - currentReserved);
 
-          addDelta(warehouse.id, ingredientId, delta);
+          addDelta(destinationWarehouseId, ingredientId, delta);
 
           if (existingReservation) {
             existingReservation.reservedQuantity = requiredQty;
@@ -2895,7 +2914,7 @@ export class OrdersService {
             await reservationRepo.save(
               reservationRepo.create({
                 orderItemId: item.id,
-                warehouseId: warehouse.id,
+                warehouseId: destinationWarehouseId,
                 ingredientId,
                 reservedQuantity: requiredQty,
                 consumedQuantity: 0,
@@ -2957,9 +2976,13 @@ export class OrdersService {
     // this DB's remote pooler (~150-200ms even warm) per item added.
     const order =
       knownOrder && knownOrder.id === item.orderId ? knownOrder : await this.findOne(item.orderId);
-    const warehouse = await this.warehousesService.findDefaultForOutlet(
+    const food = knownFood ?? await this.foodsService.findOne(item.foodId);
+    const warehouseByCategory = await this.foodCategoriesService.getWarehouseAssignmentsForOutlet(
       order.outletId,
+      food.foodCategoryId ? [food.foodCategoryId] : [],
     );
+    const warehouseId = (food.foodCategoryId ? warehouseByCategory.get(food.foodCategoryId) : undefined)
+      ?? (await this.warehousesService.findDefaultForOutlet(order.outletId)).id;
     const existingByIngredient = new Map(
       existing.map((reservation) => [reservation.ingredientId, reservation]),
     );
@@ -2974,7 +2997,7 @@ export class OrdersService {
       );
 
       for (const reservation of existing) {
-        if (!required.has(reservation.ingredientId)) {
+        if (!required.has(reservation.ingredientId) || reservation.warehouseId !== warehouseId) {
           await this.warehouseIngredientStocksService.reserve(
             reservation.warehouseId,
             reservation.ingredientId,
@@ -2982,6 +3005,7 @@ export class OrdersService {
             manager,
           );
           await reservationRepo.remove(reservation);
+          existingByIngredient.delete(reservation.ingredientId);
         }
       }
 
@@ -2992,7 +3016,7 @@ export class OrdersService {
 
         if (delta !== 0) {
           await this.warehouseIngredientStocksService.reserve(
-            warehouse.id,
+            warehouseId,
             ingredientId,
             delta,
             manager,
@@ -3000,13 +3024,14 @@ export class OrdersService {
         }
 
         if (existingReservation) {
+          existingReservation.warehouseId = warehouseId;
           existingReservation.reservedQuantity = requiredQty;
           await reservationRepo.save(existingReservation);
         } else if (requiredQty > 0) {
           await reservationRepo.save(
             reservationRepo.create({
               orderItemId,
-              warehouseId: warehouse.id,
+              warehouseId,
               ingredientId,
               reservedQuantity: requiredQty,
               consumedQuantity: 0,

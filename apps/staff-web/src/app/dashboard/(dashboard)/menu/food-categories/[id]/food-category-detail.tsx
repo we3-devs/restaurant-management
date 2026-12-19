@@ -29,13 +29,30 @@ import {
   useDeleteFoodCategory,
   useFoodCategories,
   useFoodCategory,
+  useFoodCategoryWarehouse,
+  useSetFoodCategoryWarehouse,
   useUpdateFoodCategory,
 } from "@/hooks/use-food-categories"
 import { updateFoodCategorySchema, type UpdateFoodCategoryInput } from "@/lib/validators/food-categories"
 import { usePageTitle } from "@rms/ui/use-page-title"
+import { useCurrentUser } from "@rms/auth/current-user-context"
+import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
+import { useWarehouses } from "@/hooks/use-warehouses"
 
 export function FoodCategoryDetail({ categoryId }: { categoryId: number }) {
   const router = useRouter()
+  const user = useCurrentUser()
+  const { outletId, outlets } = useActiveOutlet()
+  const canManageWarehouse = user.permissions.includes("food-categories.manage") && user.permissions.includes("warehouses.view")
+  const { data: warehouseSelection, isLoading: warehouseSelectionLoading } = useFoodCategoryWarehouse(
+    categoryId,
+    canManageWarehouse ? outletId : null,
+  )
+  const { data: warehouses, isLoading: warehousesLoading } = useWarehouses(
+    { limit: 100, outletId: outletId ?? undefined },
+    canManageWarehouse && outletId !== null,
+  )
+  const setWarehouse = useSetFoodCategoryWarehouse(categoryId, outletId)
   const { data: category, isLoading } = useFoodCategory(categoryId)
   const showSkeleton = useDelayedLoading(isLoading)
   const { data: categories } = useFoodCategories({ limit: 100 })
@@ -74,6 +91,15 @@ export function FoodCategoryDetail({ categoryId }: { categoryId: number }) {
       router.push("/dashboard/menu/food-categories")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to delete category")
+    }
+  }
+
+  async function handleWarehouseChange(value: string | null) {
+    try {
+      await setWarehouse.mutateAsync(value === "default" || value === null ? null : Number(value))
+      toast.success("Category warehouse updated")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to update category warehouse")
     }
   }
 
@@ -185,6 +211,44 @@ export function FoodCategoryDetail({ categoryId }: { categoryId: number }) {
           </Form>
         </CardContent>
       </Card>
+
+      {canManageWarehouse && outletId !== null && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Stock warehouse</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {outlets.find((outlet) => outlet.id === outletId)?.name ?? "Selected outlet"}: stock for this category is checked and reserved from this warehouse.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <div className="max-w-md space-y-2">
+              <Label htmlFor="food-category-warehouse">Warehouse</Label>
+              <Select
+                value={warehouseSelection?.warehouseId == null ? "default" : String(warehouseSelection.warehouseId)}
+                onValueChange={(value) => void handleWarehouseChange(value)}
+                disabled={warehouseSelectionLoading || warehousesLoading || setWarehouse.isPending}
+              >
+                <SelectTrigger id="food-category-warehouse" className="w-full">
+                  <SelectValue placeholder="Select a warehouse" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">
+                    Use outlet default{warehouseSelection?.effectiveWarehouseName ? ` (${warehouseSelection.effectiveWarehouseName})` : ""}
+                  </SelectItem>
+                  {warehouses?.data.filter((warehouse) => warehouse.isActive).map((warehouse) => (
+                    <SelectItem key={warehouse.id} value={String(warehouse.id)}>
+                      {warehouse.name}{warehouse.isDefault ? " (default)" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Orders in this category will reserve and deduct inventory from the selected warehouse. Categories using the default follow the outlet’s default warehouse.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }
