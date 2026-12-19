@@ -22,7 +22,7 @@ async function bootstrap() {
     logger:
       process.env.NODE_ENV !== 'production'
         ? ['debug', 'error', 'log', 'warn', 'verbose']
-        : ['error', 'warn'],
+        : ['error', 'warn', 'log'],
   });
 
   // Without this, NestJS never runs its shutdown lifecycle on SIGTERM/SIGINT,
@@ -46,7 +46,10 @@ async function bootstrap() {
   // Emit one structured completion record per API request. The path excludes
   // query strings and request bodies/credentials are never logged.
   app.use((req, res, next) => {
-    if (process.env.HTTP_REQUEST_LOGGING !== 'true') {
+    if (
+      process.env.HTTP_REQUEST_LOGGING === 'false' ||
+      !req.path.startsWith('/api/')
+    ) {
       next();
       return;
     }
