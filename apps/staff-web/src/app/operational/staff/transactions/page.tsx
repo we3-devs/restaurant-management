@@ -7,9 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rms/ui/table"
 import { DataTablePagination } from "@/components/data-table-pagination"
 import { useDailyCashTransactions } from "@rms/api-client/hooks/use-cash-register"
-import { useTodayOpeningBalance } from "@rms/api-client/hooks/use-cash-register"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
-import { useCurrentUser } from "@rms/auth/current-user-context"
 
 const PAGE_SIZE = 30
 const METHODS = [
@@ -38,9 +36,6 @@ function money(value: unknown) {
 
 export default function StaffTransactionsPage() {
   const { outletId } = useActiveOutlet()
-  const user = useCurrentUser()
-  const canSetOpeningBalance = user.permissions.includes("cash-register.opening-balance.manage")
-  const openingBalance = useTodayOpeningBalance(outletId, canSetOpeningBalance)
   const [date, setDate] = useState(businessToday)
   const [method, setMethod] = useState("all")
   const [page, setPage] = useState(1)
@@ -63,8 +58,7 @@ export default function StaffTransactionsPage() {
       <div className="shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-bold">Transactions</h1>
-          {date === today && canSetOpeningBalance && !openingBalance.isLoading && !openingBalance.data?.balance && <Button size="sm" onClick={() => window.dispatchEvent(new Event("open-opening-balance"))}>Set opening balance</Button>}
-          {!canSetOpeningBalance && data?.openingBalance == null && <span className="text-xs text-muted-foreground">Opening balance permission required</span>}
+          {date === today && !isLoading && data?.openingBalance == null && <Button size="sm" onClick={() => window.dispatchEvent(new Event("open-opening-balance"))}>Set opening balance</Button>}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">Each payment and refund is separate. Business day rolls over at 1:00 AM.</p>
       </div>
@@ -83,7 +77,11 @@ export default function StaffTransactionsPage() {
       </div>
 
       <section aria-label="Daily transaction totals" className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-7">
-        <Metric label="Opening balance" value={data?.openingBalance === null || data?.openingBalance === undefined ? "Not set" : money(data.openingBalance)} />
+        <Metric
+          label="Opening balance"
+          value={data?.openingBalance == null ? "Not set" : money(data.openingBalance)}
+          action={date === today && !isLoading && data?.openingBalance == null ? <Button size="sm" variant="outline" onClick={() => window.dispatchEvent(new Event("open-opening-balance"))}>Set now</Button> : undefined}
+        />
         <Metric label="Total amount" value={data?.summary ? money(data.summary.totalAmount) : "—"} />
         {METHODS.map((item) => <Metric key={item.key} label={item.label} value={data?.summary ? money(data.summary.byMethod[item.key] ?? 0) : "—"} />)}
       </section>
@@ -130,11 +128,14 @@ export default function StaffTransactionsPage() {
   )
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({ label, value, action }: { label: string; value: string; action?: React.ReactNode }) {
   return (
     <div className="min-w-0 rounded-lg border bg-card px-3 py-2.5">
       <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{value}</p>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+        <p className="truncate text-xl font-bold tabular-nums sm:text-2xl">{value}</p>
+        {action}
+      </div>
     </div>
   )
 }

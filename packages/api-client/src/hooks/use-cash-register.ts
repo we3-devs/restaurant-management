@@ -67,6 +67,9 @@ export function useSetTodayOpeningBalance(outletId: number) {
       method: "POST",
       body: JSON.stringify({ amount }),
     }),
-    onSuccess: (data) => queryClient.setQueryData(queryKeys.cashRegister.openingBalance(outletId), data),
+    onSuccess: async (data) => {
+      queryClient.setQueryData(queryKeys.cashRegister.openingBalance(outletId), data)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.cashRegister.transactions() })
+    },
   })
 }

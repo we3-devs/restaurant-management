@@ -12,17 +12,21 @@ export function OpeningBalanceGate({ required }: { required: boolean }) {
   const { outletId } = useActiveOutlet()
   const [amount, setAmount] = useState("")
   const [dismissed, setDismissed] = useState(false)
+  const [manuallyOpened, setManuallyOpened] = useState(false)
   const balance = useTodayOpeningBalance(outletId, required)
   const save = useSetTodayOpeningBalance(outletId ?? 0)
   const missingBalance = required && !!outletId && !balance.isLoading && !balance.data?.balance
-  const open = missingBalance && !dismissed
+  const open = manuallyOpened || (missingBalance && !dismissed)
 
   useEffect(() => {
     setDismissed(false)
   }, [outletId, balance.data?.businessDate])
 
   useEffect(() => {
-    const reopen = () => setDismissed(false)
+    const reopen = () => {
+      setDismissed(false)
+      setManuallyOpened(true)
+    }
     window.addEventListener("open-opening-balance", reopen)
     return () => window.removeEventListener("open-opening-balance", reopen)
   }, [])
@@ -32,6 +36,7 @@ export function OpeningBalanceGate({ required }: { required: boolean }) {
     if (!Number.isFinite(value) || value < 0) return
     try {
       await save.mutateAsync(value)
+      setManuallyOpened(false)
       toast.success("Opening cash balance saved")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save opening balance")
@@ -39,7 +44,7 @@ export function OpeningBalanceGate({ required }: { required: boolean }) {
     }
   }
 
-  if (!required || !outletId) return null
+  if (!outletId) return null
   return (
     <>
       {missingBalance && dismissed && (
@@ -48,7 +53,7 @@ export function OpeningBalanceGate({ required }: { required: boolean }) {
           <Button size="sm" onClick={() => setDismissed(false)}>Set now</Button>
         </div>
       )}
-      <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) setDismissed(true) }}>
+      <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) { setDismissed(true); setManuallyOpened(false) } }}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Set today’s opening cash balance</DialogTitle>
@@ -58,6 +63,7 @@ export function OpeningBalanceGate({ required }: { required: boolean }) {
           <label htmlFor="operational-opening-cash" className="text-sm font-medium">Opening cash (Rs.)</label>
           <Input id="operational-opening-cash" type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} />
           {balance.isError && <p className="text-sm text-destructive">Could not check today’s opening balance. Saving will verify it with the server.</p>}
+          {save.isError && <p className="text-sm text-destructive">{save.error.message}</p>}
         </div>
         <DialogFooter>
           <Button onClick={handleSave} disabled={save.isPending || !amount || Number(amount) < 0}>
