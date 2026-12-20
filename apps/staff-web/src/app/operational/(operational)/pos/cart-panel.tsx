@@ -225,10 +225,12 @@ function CompactCartSummary({
         {localTotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{localTotal.toFixed(2)}</span></div>}
         <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance</span><span>{estimatedBalance.toFixed(2)}</span></div>
       </div>
-      <label className="flex items-center gap-2 text-xs">
-        <Checkbox checked={printKitchenTicket} onCheckedChange={(checked) => onPrintKitchenTicketChange(checked === true)} />
-        Print kitchen ticket
-      </label>
+      {localCart.items.length > 0 || sendableServerItemIds.length > 0 ? (
+        <label className="flex items-center gap-2 text-xs">
+          <Checkbox checked={printKitchenTicket} onCheckedChange={(checked) => onPrintKitchenTicketChange(checked === true)} />
+          Print kitchen ticket
+        </label>
+      ) : null}
       <Button
         size="sm"
         disabled={unplacedQuantity === 0 || (localCart.items.length === 0 && sendableServerItemIds.length === 0) || addItemsBatch.isPending || sendToKitchen.isPending}
@@ -670,10 +672,12 @@ function EditableCart({
       >
         {isPlacing ? "Placing..." : `Place order${pendingCount > 0 ? ` (${pendingCount})` : ""}`}
       </Button>
-      <label className="flex items-center gap-2 text-xs">
-        <Checkbox checked={printKitchenTicket} onCheckedChange={(checked) => onPrintKitchenTicketChange(checked === true)} />
-        Print kitchen ticket
-      </label>
+      {pendingCount > 0 && (
+        <label className="flex items-center gap-2 text-xs">
+          <Checkbox checked={printKitchenTicket} onCheckedChange={(checked) => onPrintKitchenTicketChange(checked === true)} />
+          Print kitchen ticket
+        </label>
+      )}
       <ClosedHoursOverrideButton closed={operatingHours?.enabled === true && operatingHours.isOpen === false} label="place order" onConfirm={handlePlaceOrderOverride} />
       {order && canRecordPayment && (
         <Button
