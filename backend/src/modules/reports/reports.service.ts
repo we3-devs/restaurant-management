@@ -25,6 +25,7 @@ interface ResolvedQuery {
   search?: string;
   credited?: boolean;
   category?: 'all' | 'paid' | 'unpaid' | 'credited';
+  method?: 'cash' | 'card' | 'online' | 'credit' | 'other';
   sortDir: 'ASC' | 'DESC';
   page: number;
   limit: number;
@@ -63,6 +64,7 @@ export class ReportsService {
       search: query.search,
       credited: query.credited,
       category: query.category,
+      method: query.method,
       sortDir: query.sortDir === 'ASC' ? 'ASC' : 'DESC',
       page: forExport ? 1 : query.page,
       limit: forExport ? EXPORT_ROW_CAP : query.limit,
@@ -733,6 +735,9 @@ export class ReportsService {
       qb.andWhere('"order".order_number ILIKE :search', {
         search: `%${resolved.search}%`,
       });
+    }
+    if (resolved.method) {
+      qb.andWhere('payment.method = :method', { method: resolved.method });
     }
     const { data, total } = await this.paginateRaw(qb, resolved);
     return { data, meta: this.meta(resolved.page, resolved.limit, total) };

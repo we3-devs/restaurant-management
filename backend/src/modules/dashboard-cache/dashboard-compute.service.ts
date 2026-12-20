@@ -191,12 +191,9 @@ export class DashboardComputeService {
     range: ResolvedRange,
   ): Promise<DashboardSummary['salesOverview']> {
     const [row, settlementRow, billedRow] = await Promise.all([
-      this.ordersInRange(range)
-        .select('COUNT(*)', 'orderCount')
-        .addSelect(
-          `COALESCE(SUM(${DashboardComputeService.COLLECTED_TOTAL_SQL}), 0)`,
-          'grandTotal',
-        )
+      this.collectedPaymentsInRange(range)
+        .select("COUNT(DISTINCT CASE WHEN payment.type = 'payment' THEN payment.order_id END)", 'orderCount')
+        .addSelect("COALESCE(SUM(CASE WHEN payment.type = 'refund' THEN -payment.amount ELSE payment.amount END), 0)", 'grandTotal')
         .getRawOne<{ orderCount: string; grandTotal: string }>(),
       this.settlementsInRange(range)
         .select('COALESCE(SUM(-settlement.amount), 0)', 'amount')
@@ -218,23 +215,44 @@ export class DashboardComputeService {
     };
   }
 
+  /** Cash revenue belongs to the day the ledger records the payment, not the
+   * day the order was opened. Customer-credit charges are excluded until a
+   * later settlement is collected; refunds reduce revenue on their own date.
+   */
+  private collectedPaymentsInRange(range: ResolvedRange) {
+    const qb = this.ordersRepository.manager
+      .createQueryBuilder()
+      .from('order_payments', 'payment')
+      .innerJoin('orders', 'order', 'order.id = payment.order_id')
+      .where("payment.status = 'completed'")
+      .andWhere("(payment.type = 'refund' OR (payment.type = 'payment' AND payment.method <> 'credit'))")
+      .andWhere('COALESCE(payment.paid_at, payment.created_at) BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .andWhere("order.status != 'cancelled'");
+    if (range.outletId !== undefined) {
+      qb.andWhere('payment.outlet_id = :outletId', { outletId: range.outletId });
+    }
+    return qb;
+  }
+
   private async getRevenueTrend(
     range: ResolvedRange,
   ): Promise<DashboardSummary['revenueTrend']> {
     const [rows, settlementRows] = await Promise.all([
-      this.ordersInRange(range)
-        .select("TO_CHAR(order.created_at, 'YYYY-MM-DD')", 'date')
-        .addSelect('COUNT(*)', 'orderCount')
-        .addSelect(
-          `COALESCE(SUM(${DashboardComputeService.COLLECTED_TOTAL_SQL}), 0)`,
-          'grandTotal',
-        )
+      this.collectedPaymentsInRange(range)
+        .select("TO_CHAR((COALESCE(payment.paid_at, payment.created_at) - INTERVAL '1 hour') AT TIME ZONE 'UTC' AT TIME ZONE :timezone, 'YYYY-MM-DD')", 'date')
+        .addSelect("COUNT(DISTINCT CASE WHEN payment.type = 'payment' THEN payment.order_id END)", 'orderCount')
+        .addSelect("COALESCE(SUM(CASE WHEN payment.type = 'refund' THEN -payment.amount ELSE payment.amount END), 0)", 'grandTotal')
         .groupBy('date')
         .orderBy('date', 'ASC')
+        .setParameter('timezone', range.timezone)
         .getRawMany<{ date: string; orderCount: string; grandTotal: string }>(),
       this.settlementsInRange(range)
-        .select("TO_CHAR(settlement.created_at, 'YYYY-MM-DD')", 'date')
+        .select("TO_CHAR((settlement.created_at - INTERVAL '1 hour') AT TIME ZONE 'UTC' AT TIME ZONE :timezone, 'YYYY-MM-DD')", 'date')
         .addSelect('COALESCE(SUM(-settlement.amount), 0)', 'amount')
+        .setParameter('timezone', range.timezone)
         .groupBy('date')
         .getRawMany<{ date: string; amount: string }>(),
     ]);
@@ -277,13 +295,10 @@ export class DashboardComputeService {
     const hourExpr = (column: string) =>
       `TO_CHAR(${column} AT TIME ZONE 'UTC' AT TIME ZONE :timezone, 'HH24')`;
     const [rows, settlementRows] = await Promise.all([
-      this.ordersInRange(range)
-        .select(hourExpr('order.created_at'), 'hour')
-        .addSelect('COUNT(*)', 'orderCount')
-        .addSelect(
-          `COALESCE(SUM(${DashboardComputeService.COLLECTED_TOTAL_SQL}), 0)`,
-          'grandTotal',
-        )
+      this.collectedPaymentsInRange(range)
+        .select(hourExpr('COALESCE(payment.paid_at, payment.created_at)'), 'hour')
+        .addSelect("COUNT(DISTINCT CASE WHEN payment.type = 'payment' THEN payment.order_id END)", 'orderCount')
+        .addSelect("COALESCE(SUM(CASE WHEN payment.type = 'refund' THEN -payment.amount ELSE payment.amount END), 0)", 'grandTotal')
         .setParameter('timezone', range.timezone)
         .groupBy('hour')
         .getRawMany<{ hour: string; orderCount: string; grandTotal: string }>(),

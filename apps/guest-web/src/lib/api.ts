@@ -10,7 +10,7 @@ export const API_URL =
 
 /** Unwraps the paginated {data,meta} envelope the public list endpoints use. */
 export async function getJson(path: string) {
-  const res = await fetch(`${API_URL}${path}`);
+  const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`Request failed: ${path}`);
   const json = await res.json();
   return json.data ?? json;

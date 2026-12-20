@@ -31,6 +31,7 @@ import { Badge } from "@rms/ui/badge"
 import { BillReceiptDialog } from "@rms/ui/bill-receipt-dialog"
 import { BillSummary } from "@rms/ui/bill-summary"
 import { Button } from "@rms/ui/button"
+import { Checkbox } from "@rms/ui/checkbox"
 import { Input } from "@rms/ui/input"
 import { Label } from "@rms/ui/label"
 import { OrderDiscountForm } from "@rms/ui/order-discount-form"
@@ -62,6 +63,7 @@ import { ORDER_PAYMENT_METHODS } from "@rms/validators/orders"
 import { calculatePaymentTotals } from "@rms/validators/payment-totals"
 import { useLocalCartContext } from "./local-cart-context"
 import type { LocalCartItem } from "./use-local-cart"
+import { openKitchenTicketPrintWindow, printKitchenTicket as printKitchenTicketDocument } from "./kitchen-ticket-print"
 
 const ITEM_STATUS_LABELS: Record<string, string> = {
   sent_to_kitchen: "Accepted",
@@ -77,12 +79,20 @@ export function CartPanel({
   orderId,
   basePath = "/operational/pos",
   view,
+  compact = false,
+  onViewFullCart,
+  printKitchenTicket,
+  onPrintKitchenTicketChange,
   onOpenPayment,
   onBackToCart,
 }: {
   orderId: number
   basePath?: string
   view: CartPanelView
+  compact?: boolean
+  onViewFullCart?: () => void
+  printKitchenTicket: boolean
+  onPrintKitchenTicketChange: (checked: boolean) => void
   onOpenPayment: () => void
   onBackToCart: () => void
 }) {
@@ -98,7 +108,139 @@ export function CartPanel({
     return <CompletedSaleSummary order={order} tablesPath={tablesPath} />
   }
 
-  return <EditableCart orderId={orderId} view={view} onOpenPayment={onOpenPayment} onBackToCart={onBackToCart} />
+  if (compact) return <CompactCartSummary orderId={orderId} order={order} onViewFullCart={onViewFullCart} printKitchenTicket={printKitchenTicket} onPrintKitchenTicketChange={onPrintKitchenTicketChange} />
+
+  return <EditableCart orderId={orderId} view={view} compact={false} printKitchenTicket={printKitchenTicket} onPrintKitchenTicketChange={onPrintKitchenTicketChange} onOpenPayment={onOpenPayment} onBackToCart={onBackToCart} />
+}
+
+function CompactCartSummary({
+  orderId,
+  order,
+  onViewFullCart,
+  printKitchenTicket,
+  onPrintKitchenTicketChange,
+}: {
+  orderId: number
+  order?: Order
+  onViewFullCart?: () => void
+  printKitchenTicket: boolean
+  onPrintKitchenTicketChange: (checked: boolean) => void
+}) {
+  const { data: items } = useOrderItems(orderId)
+  const menu = useMenu(order?.outletId ?? null).data
+  const localCart = useLocalCartContext()
+  const addItemsBatch = useAddOrderItemsBatch(orderId)
+  const sendToKitchen = useSendOrderToKitchen(orderId)
+  const isOnline = useOnlineStatus()
+  const serverPendingItems = items?.data.filter((item) => item.status === "stock_reserved") ?? []
+  const localTotal = localCart.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+  const unplacedQuantity = localCart.items.reduce((sum, item) => sum + item.quantity, 0)
+    + serverPendingItems.reduce((sum, item) => sum + item.quantity, 0)
+  const sendableServerItemIds = serverPendingItems.filter((item) => !item.isHeld).map((item) => item.id)
+
+  async function placeUnplacedItems() {
+    if (!isOnline) {
+      toast.error("You're offline — reconnect to place the order")
+      return
+    }
+    const printWindow = printKitchenTicket ? openKitchenTicketPrintWindow() : null
+    if (printKitchenTicket && !printWindow) {
+      toast.error("Allow pop-ups to print the kitchen ticket")
+      return
+    }
+    try {
+      const localItemsToPlace = [...localCart.items]
+      const pendingItemsToPlace = serverPendingItems.filter((item) => !item.isHeld)
+      const createdItems = localCart.items.length > 0
+        ? await addItemsBatch.mutateAsync({
+            items: localCart.items.map((item) => ({
+              foodId: item.foodId,
+              foodVariantId: item.foodVariantId ?? undefined,
+              quantity: item.quantity,
+              note: item.note || undefined,
+              packagingType: item.packagingType,
+            })),
+          })
+        : []
+      if (createdItems.length > 0) localCart.clear()
+      const ids = [...createdItems.map((item) => item.id), ...sendableServerItemIds]
+      if (ids.length > 0) await sendToKitchen.mutateAsync(ids)
+      if (printWindow) {
+        printKitchenTicketDocument(printWindow, order?.orderNumber ?? String(order?.id ?? ""), order?.tableName, [
+          ...localItemsToPlace.map((item) => ({ name: item.variantName && item.variantName !== item.foodName ? `${item.foodName} — ${item.variantName}` : item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+          ...pendingItemsToPlace.map((item) => ({ name: item.variantName && item.variantName !== item.foodName ? `${item.foodName} — ${item.variantName}` : item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+        ])
+      }
+      toast.success(`Placed ${unplacedQuantity} item(s)`)
+    } catch (error) {
+      printWindow?.close()
+      toast.error(error instanceof Error ? error.message : "Failed to place order")
+    }
+  }
+
+  const estimatedBalance = Math.max(0, (order?.dueAmount ?? 0) + localTotal)
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold">Cart</h2>
+        <span className="text-xs text-muted-foreground">{unplacedQuantity} unplaced</span>
+      </div>
+      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+        {localCart.items.length === 0 && serverPendingItems.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No unplaced items.</p>
+        ) : localCart.items.map((item) => {
+          const variants = menu?.foodVariants.filter((variant) => variant.foodId === item.foodId) ?? []
+          const selectedVariant = variants.find((variant) => variant.id === item.foodVariantId)
+            ?? variants.find((variant) => variant.isDefault)
+            ?? variants[0]
+          const quantityInCart = localCart.items
+            .filter((cartItem) => cartItem.foodId === item.foodId && cartItem.foodVariantId === item.foodVariantId)
+            .reduce((sum, cartItem) => sum + cartItem.quantity, 0)
+          return (
+            <LocalCartItemRow
+              key={item.localId}
+              item={item}
+              availableQuantity={selectedVariant?.availableQuantity ?? null}
+              quantityInCart={quantityInCart}
+              compact
+            />
+          )
+        })}
+        {serverPendingItems.map((item) => (
+          <CartItemRow
+            key={item.id}
+            orderId={orderId}
+            item={item}
+            foodName={menu?.foods.find((food) => food.id === item.foodId)?.name ?? `Food #${item.foodId}`}
+            variantName={menu?.foodVariants.find((variant) => variant.id === item.foodVariantId)?.name ?? null}
+            canCancelAfterServed={false}
+            compact
+          />
+        ))}
+      </div>
+      <div className="space-y-1 rounded-md border border-input bg-muted/20 p-2 text-xs">
+        <p className="font-semibold">Payment summary (estimate)</p>
+        <div className="flex justify-between"><span className="text-muted-foreground">Subtotal before adding items</span><span>{(order?.subtotal ?? 0).toFixed(2)}</span></div>
+        {localTotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{localTotal.toFixed(2)}</span></div>}
+        <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance</span><span>{estimatedBalance.toFixed(2)}</span></div>
+      </div>
+      {localCart.items.length > 0 || sendableServerItemIds.length > 0 ? (
+        <label className="flex items-center gap-2 text-xs">
+          <Checkbox checked={printKitchenTicket} onCheckedChange={(checked) => onPrintKitchenTicketChange(checked === true)} />
+          Print kitchen ticket
+        </label>
+      ) : null}
+      <Button
+        size="sm"
+        disabled={unplacedQuantity === 0 || (localCart.items.length === 0 && sendableServerItemIds.length === 0) || addItemsBatch.isPending || sendToKitchen.isPending}
+        onClick={() => void placeUnplacedItems()}
+      >
+        {addItemsBatch.isPending || sendToKitchen.isPending ? "Placing…" : `Place order${unplacedQuantity > 0 ? ` (${unplacedQuantity})` : ""}`}
+      </Button>
+      <Button size="sm" variant="outline" onClick={onViewFullCart}>View full cart</Button>
+    </div>
+  )
 }
 
 function CompletedSaleSummary({
@@ -138,11 +280,17 @@ function CompletedSaleSummary({
 function EditableCart({
   orderId,
   view,
+  compact,
+  printKitchenTicket,
+  onPrintKitchenTicketChange,
   onOpenPayment,
   onBackToCart,
 }: {
   orderId: number
   view: CartPanelView
+  compact: boolean
+  printKitchenTicket: boolean
+  onPrintKitchenTicketChange: (checked: boolean) => void
   onOpenPayment: () => void
   onBackToCart: () => void
 }) {
@@ -278,7 +426,14 @@ function EditableCart({
       toast.error("You're offline — reconnect to place the order")
       return
     }
+    const printWindow = printKitchenTicket ? openKitchenTicketPrintWindow() : null
+    if (printKitchenTicket && !printWindow) {
+      toast.error("Allow pop-ups to print the kitchen ticket")
+      return
+    }
     try {
+      const localItemsToPlace = [...localCart.items]
+      const pendingItemsToPlace = serverPendingItems.filter((item) => !item.isHeld)
       // Local cart items only ever touch the network here, as one batch
       // request, instead of one round-trip per add — see
       // orders.service#addItemsBatch.
@@ -297,13 +452,25 @@ function EditableCart({
       } else {
         await sendToKitchen.mutateAsync(serverPendingItems.filter((item) => !item.isHeld).map((item) => item.id))
       }
+      if (printWindow) printKitchenTicketDocument(printWindow, order?.orderNumber ?? String(orderId), order?.tableName, [
+        ...localItemsToPlace.map((item) => ({ name: item.variantName && item.variantName !== item.foodName ? `${item.foodName} — ${item.variantName}` : item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+        ...pendingItemsToPlace.map((item) => ({ name: item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+      ])
       toast.success(`Placed ${pendingCount} item(s) — kitchen items sent to prep, the rest go straight to the waiter`)
     } catch (error) {
+      printWindow?.close()
       toast.error(error instanceof Error ? error.message : "Failed to place order")
     }
   }
 
   async function handlePlaceOrderOverride() {
+    const printWindow = printKitchenTicket ? openKitchenTicketPrintWindow() : null
+    if (printKitchenTicket && !printWindow) {
+      toast.error("Allow pop-ups to print the kitchen ticket")
+      return
+    }
+    const localItemsToPlace = [...localCart.items]
+    const pendingItemsToPlace = serverPendingItems.filter((item) => !item.isHeld)
     if (localCart.items.length > 0) {
       const createdItems = await addItemsBatchOverride.mutateAsync({ items: localCart.items.map((item) => ({ foodId: item.foodId, foodVariantId: item.foodVariantId ?? undefined, quantity: item.quantity, note: item.note || undefined, packagingType: item.packagingType })) })
       localCart.clear()
@@ -311,6 +478,10 @@ function EditableCart({
     } else {
       await sendToKitchenOverride.mutateAsync(serverPendingItems.filter((item) => !item.isHeld).map((item) => item.id))
     }
+    if (printWindow) printKitchenTicketDocument(printWindow, order?.orderNumber ?? String(orderId), order?.tableName, [
+      ...localItemsToPlace.map((item) => ({ name: item.variantName && item.variantName !== item.foodName ? `${item.foodName} — ${item.variantName}` : item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+      ...pendingItemsToPlace.map((item) => ({ name: item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+    ])
     toast.success(`Placed ${pendingCount} item(s)`)
   }
 
@@ -379,11 +550,11 @@ function EditableCart({
   }
 
   return (
-    <div className="flex w-full min-h-[75vh] flex-col gap-4">
+    <div className={`flex w-full min-h-0 flex-col gap-4 ${compact ? "h-full" : ""}`}>
       {view === "cart" && (
-      <div className="flex flex-col gap-3">
+      <div className={`flex flex-col gap-3 ${compact ? "min-h-0 flex-1" : ""}`}>
       <h2 className="text-sm font-semibold">Cart</h2>
-      <div className="max-h-[65vh] space-y-3 overflow-y-auto">
+      <div className={`${compact ? "min-h-0 flex-1" : "max-h-[65vh]"} space-y-3 overflow-y-auto`}>
         {isLoading && <ListSkeleton count={3} />}
         {!isLoading &&
           pendingCount === 0 &&
@@ -405,6 +576,7 @@ function EditableCart({
                   key={item.localId}
                   item={item}
                   availableQuantity={selectedVariant?.availableQuantity ?? null}
+                  compact={compact}
                   quantityInCart={localCart.items
                     .filter((cartItem) => cartItem.foodId === item.foodId && cartItem.foodVariantId === item.foodVariantId)
                     .reduce((sum, cartItem) => sum + cartItem.quantity, 0)}
@@ -419,6 +591,7 @@ function EditableCart({
                 foodName={foodName(item.foodId)}
                 variantName={variantName(item.foodVariantId)}
                 canCancelAfterServed={canRecordPayment}
+                compact={compact}
               />
             ))}
           </div>
@@ -447,6 +620,7 @@ function EditableCart({
                     foodName={foodName(item.foodId)}
                     variantName={variantName(item.foodVariantId)}
                     canCancelAfterServed={canRecordPayment}
+                    compact={compact}
                   />
                 ))}
               </div>
@@ -463,20 +637,20 @@ function EditableCart({
                     item={item}
                     foodName={foodName(item.foodId)}
                     variantName={variantName(item.foodVariantId)}
+                    compact={compact}
                   />
                 ))}
               </div>
             )}
       </div>
-      {localCart.items.length > 0 && (
-        <div className="space-y-1 rounded-lg border border-input bg-muted/20 p-3 text-sm" aria-label="Estimated payment summary before placing order">
-          <p className="mb-2 font-semibold">Payment summary (estimate)</p>
-          <div className="flex justify-between"><span className="text-muted-foreground">Subtotal after adding these items</span><span>{estimatedSubtotal.toFixed(2)}</span></div>
-          {estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>-{(estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0)).toFixed(2)}</span></div>}
-          {(order?.paidAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Already paid</span><span>{order!.paidAmount.toFixed(2)}</span></div>}
-          <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance after placing</span><span>{estimatedDue.toFixed(2)}</span></div>
-        </div>
-      )}
+      <div className="space-y-1 rounded-lg border border-input bg-muted/20 p-3 text-sm" aria-label="Estimated payment summary before placing order">
+        <p className="mb-2 font-semibold">Payment summary (estimate)</p>
+        <div className="flex justify-between"><span className="text-muted-foreground">Subtotal before adding these items</span><span>{(order?.subtotal ?? 0).toFixed(2)}</span></div>
+        {unsentSubtotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{unsentSubtotal.toFixed(2)}</span></div>}
+        {estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>-{(estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0)).toFixed(2)}</span></div>}
+        {(order?.paidAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Already paid</span><span>{order!.paidAmount.toFixed(2)}</span></div>}
+        <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance after placing</span><span>{estimatedDue.toFixed(2)}</span></div>
+      </div>
       {heldCount > 0 && (
         <>
         <Button
@@ -498,6 +672,12 @@ function EditableCart({
       >
         {isPlacing ? "Placing..." : `Place order${pendingCount > 0 ? ` (${pendingCount})` : ""}`}
       </Button>
+      {pendingCount > 0 && (
+        <label className="flex items-center gap-2 text-xs">
+          <Checkbox checked={printKitchenTicket} onCheckedChange={(checked) => onPrintKitchenTicketChange(checked === true)} />
+          Print kitchen ticket
+        </label>
+      )}
       <ClosedHoursOverrideButton closed={operatingHours?.enabled === true && operatingHours.isOpen === false} label="place order" onConfirm={handlePlaceOrderOverride} />
       {order && canRecordPayment && (
         <Button
@@ -749,12 +929,14 @@ function CartItemRow({
   foodName,
   variantName,
   canCancelAfterServed,
+  compact,
 }: {
   orderId: number
   item: OrderItem
   foodName: string
   variantName: string | null
   canCancelAfterServed: boolean
+  compact: boolean
 }) {
   const updateItem = useUpdateOrderItem(orderId, item.id)
   const removeItem = useRemoveOrderItem(orderId)
@@ -790,13 +972,13 @@ function CartItemRow({
   const isServed = item.status === "served"
 
   return (
-    <div className="space-y-2 rounded-lg border border-input p-2.5">
+    <div className={`rounded-lg border border-input ${compact ? "space-y-1 p-1.5" : "space-y-2 p-2.5"}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5">
             <p className="text-sm font-medium">
               {foodName}
-              {variantName ? ` — ${variantName}` : ""}
+              {variantName && variantName !== foodName ? ` — ${variantName}` : ""}
             </p>
             {item.status === "stock_reserved" && item.isHeld ? (
               <Badge variant="outline" className="border-amber-500/50 text-xs text-amber-700 dark:text-amber-400">
@@ -896,7 +1078,7 @@ function CartItemRow({
             onChange={(e) => setNote(e.target.value)}
             onBlur={handleNoteBlur}
             placeholder="Special instructions..."
-            className="text-xs"
+            className={compact ? "h-8 text-xs" : "text-xs"}
           />
         </>
       )}
@@ -933,12 +1115,14 @@ function SentItemRow({
   foodName,
   variantName,
   canCancelAfterServed,
+  compact,
 }: {
   orderId: number
   item: OrderItem
   foodName: string
   variantName: string | null
   canCancelAfterServed: boolean
+  compact: boolean
 }) {
   const updateItem = useUpdateOrderItem(orderId, item.id)
   const removeItem = useRemoveOrderItem(orderId)
@@ -974,13 +1158,13 @@ function SentItemRow({
   const isServed = item.status === "served"
 
   return (
-    <div className="space-y-2 rounded-lg border border-input p-2.5">
+    <div className={`rounded-lg border border-input ${compact ? "space-y-1 p-1.5" : "space-y-2 p-2.5"}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5">
             <p className="text-sm font-medium">
               {foodName}
-              {variantName ? ` — ${variantName}` : ""}
+              {variantName && variantName !== foodName ? ` — ${variantName}` : ""}
             </p>
             <Badge variant="secondary" className="text-xs">
               {ITEM_STATUS_LABELS[item.status] ?? item.status}
@@ -989,9 +1173,7 @@ function SentItemRow({
           <p className="text-xs text-muted-foreground">
             {item.unitPrice} each &middot; total {item.totalAmount}
           </p>
-          <p className="text-xs text-muted-foreground">
-            Ordered by {item.createdByName} &middot; ordered at {formatOrderedAt(item.createdAt)}
-          </p>
+          {!compact && <p className="text-xs text-muted-foreground">Ordered by {item.createdByName} &middot; ordered at {formatOrderedAt(item.createdAt)}</p>}
         </div>
         {(!isServed || canCancelAfterServed) && (
           <Button variant="ghost" size="icon-sm" onClick={() => setRemoveConfirmOpen(true)} aria-label="Remove item">
@@ -1023,7 +1205,7 @@ function SentItemRow({
             onChange={(e) => setNote(e.target.value)}
             onBlur={handleNoteBlur}
             placeholder="Special instructions..."
-            className="text-xs"
+            className={compact ? "h-8 text-xs" : "text-xs"}
           />
         </>
       )}
@@ -1055,17 +1237,19 @@ function ReadOnlySentItemRow({
   item,
   foodName,
   variantName,
+  compact,
 }: {
   item: OrderItem
   foodName: string
   variantName: string | null
+  compact: boolean
 }) {
   return (
-    <div className="space-y-1 rounded-lg border border-input p-2.5">
+    <div className={`rounded-lg border border-input ${compact ? "space-y-0.5 p-1.5" : "space-y-1 p-2.5"}`}>
       <div className="flex items-center gap-1.5">
         <p className="text-sm font-medium">
           {foodName}
-          {variantName ? ` — ${variantName}` : ""}
+          {variantName && variantName !== foodName ? ` — ${variantName}` : ""}
         </p>
         <Badge variant="secondary" className="text-xs">
           {ITEM_STATUS_LABELS[item.status] ?? item.status}
@@ -1075,9 +1259,7 @@ function ReadOnlySentItemRow({
         Qty {item.quantity} &middot; {item.unitPrice} each
         {item.note ? ` · ${item.note}` : ""}
       </p>
-      <p className="text-xs text-muted-foreground">
-        Ordered by {item.createdByName} &middot; ordered at {formatOrderedAt(item.createdAt)}
-      </p>
+      {!compact && <p className="text-xs text-muted-foreground">Ordered by {item.createdByName} &middot; ordered at {formatOrderedAt(item.createdAt)}</p>}
     </div>
   )
 }
@@ -1087,21 +1269,23 @@ function LocalCartItemRow({
   item,
   availableQuantity,
   quantityInCart,
+  compact,
 }: {
   item: LocalCartItem
   availableQuantity: number | null
   quantityInCart: number
+  compact: boolean
 }) {
   const localCart = useLocalCartContext()
 
   return (
-    <div className="space-y-2 rounded-lg border border-dashed border-input p-2.5">
+    <div className={`rounded-lg border border-dashed border-input ${compact ? "space-y-1 p-1.5" : "space-y-2 p-2.5"}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5">
             <p className="text-sm font-medium">
               {item.foodName}
-              {item.variantName ? ` — ${item.variantName}` : ""}
+              {item.variantName && item.variantName !== item.foodName ? ` — ${item.variantName}` : ""}
             </p>
             <Badge variant="outline" className="text-xs">
               Not sent

@@ -32,6 +32,14 @@ export function useOrderDeepLink({
   // so the browser's native back/forward buttons work for free.
   const urlOrderId = deepLinkOrderId ? Number(deepLinkOrderId) : null
   const [chooserDismissedForTableId, setChooserDismissedForTableId] = useState<number | null>(null)
+  const [observedTableLink, setObservedTableLink] = useState(deepLinkTableId)
+  // Dismissal applies only to the current table-link visit. Clearing the
+  // URL when the chooser closes and tapping that table again creates a new
+  // visit, even when the table id is the same.
+  if (observedTableLink !== deepLinkTableId) {
+    setObservedTableLink(deepLinkTableId)
+    setChooserDismissedForTableId(null)
+  }
   const { data: deepLinkOrder } = useOrder(urlOrderId ?? 0)
 
   const resolvingTable = !urlOrderId && !deepLinkOrderId && !!deepLinkTableId

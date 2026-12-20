@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { useQuery } from "@tanstack/react-query";
@@ -65,11 +66,27 @@ export default function MenuContent() {
   const [openSection, setOpenSection] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
+  const queryClient = useQueryClient();
+  const menuQueryKey = useMemo(() => ["menu", "guest-bootstrap", tableCode] as const, [tableCode]);
+  const { data: menuVersion } = useQuery<{ version: string }>({
+    queryKey: ["menu", "guest-version", tableCode],
+    queryFn: () => getJson(`/menu/guest-version?tableCode=${encodeURIComponent(tableCode!)}`),
+    enabled: !!tableCode,
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: false,
+  });
+
   const { data: menu, isLoading: foodsLoading } = useQuery<{ foods: Food[]; categories: Category[]; foodVariants: Variant[]; variants: ListValue[]; subVariants: ListValue[] }>({
-    queryKey: ["menu", "guest-bootstrap", tableCode],
+    queryKey: menuQueryKey,
     queryFn: () => getJson(`/menu/guest-bootstrap?tableCode=${encodeURIComponent(tableCode!)}`),
     enabled: !!tableCode,
   });
+
+  useEffect(() => {
+    if (menu?.version && menuVersion?.version && menu.version !== menuVersion.version) {
+      void queryClient.invalidateQueries({ queryKey: menuQueryKey, exact: true });
+    }
+  }, [menu?.version, menuVersion?.version, queryClient, menuQueryKey]);
   const foods = menu?.foods ?? [];
   const categories = menu?.categories ?? [];
   const variantNames = menu?.variants ?? [];

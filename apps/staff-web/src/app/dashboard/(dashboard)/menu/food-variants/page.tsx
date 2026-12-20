@@ -14,6 +14,7 @@ import { useFoods } from "@/hooks/use-foods"
 import { useVariantList, type VariantListValue } from "@/hooks/use-variant-lists"
 import { CreateFoodVariantDialog } from "./create-food-variant-dialog"
 import { usePageTitle } from "@rms/ui/use-page-title"
+import { DataTablePagination } from "@/components/data-table-pagination"
 
 /**
  * Built as a function so the variant / sub-variant columns can resolve ids
@@ -51,8 +52,10 @@ const buildColumns = (
 
 export default function FoodVariantsPage() {
   const [foodFilter, setFoodFilter] = useState<string>("all")
+  const [page, setPage] = useState(1)
   const { data: foods } = useFoods({ limit: 100 })
   const { data, isLoading } = useFoodVariants({
+    page,
     limit: 100,
     foodId: foodFilter !== "all" ? Number(foodFilter) : undefined,
   })
@@ -81,7 +84,10 @@ export default function FoodVariantsPage() {
 
       <div className="w-64 space-y-1.5">
         <label className="text-sm font-medium">Filter by food</label>
-        <Select value={foodFilter} onValueChange={(value) => setFoodFilter(value ?? "all")}>
+        <Select value={foodFilter} onValueChange={(value) => {
+          setFoodFilter(value ?? "all")
+          setPage(1)
+        }}>
           <SelectTrigger className="w-full">
             <SelectValue placeholder="All foods" />
           </SelectTrigger>
@@ -126,6 +132,7 @@ export default function FoodVariantsPage() {
           </TableBody>
         </Table>
       )}
+      {data && <DataTablePagination page={data.meta.page} totalPages={data.meta.totalPages} total={data.meta.total} onPageChange={setPage} />}
     </div>
   )
 }

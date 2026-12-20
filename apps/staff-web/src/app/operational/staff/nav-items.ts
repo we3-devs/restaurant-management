@@ -1,4 +1,4 @@
-import { ChefHatIcon, ClipboardListIcon, LayoutGridIcon, PackageCheckIcon, SoupIcon, UsersIcon } from "lucide-react"
+import { ChefHatIcon, ClipboardListIcon, LayoutGridIcon, PackageCheckIcon, ReceiptIcon, SoupIcon, UsersIcon } from "lucide-react"
 import { hasRoutePermission } from "@rms/auth/route-access"
 
 export interface StaffNavItem {
@@ -15,7 +15,7 @@ export interface StaffNavItem {
    * reverse. Bartenders/hosts hold both, so they still see everything, which
    * matches their actual duties.
    */
-  requires: "kitchen-tickets.manage" | "dining-tables.view" | "orders.manage" | "customers.view" | null
+  requires: "kitchen-tickets.manage" | "dining-tables.view" | "orders.manage" | "customers.view" | "order-payments.view" | null
   /**
    * Role slugs that should never see this item even though they hold
    * `requires` — for cases the flat permission set can't express. Cashier
@@ -66,6 +66,13 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
     description: "Find an order by table or customer, then pay",
     icon: ClipboardListIcon,
     requires: "orders.manage",
+  },
+  {
+    href: "/operational/staff/transactions",
+    label: "Transactions",
+    description: "Daily payment ledger, filterable by method",
+    icon: ReceiptIcon,
+    requires: "order-payments.view",
   },
   {
     href: "/operational/staff/customers",

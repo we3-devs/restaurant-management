@@ -15,12 +15,12 @@ export interface OperatingHoursStatus {
 
 export interface OperatingHoursConfig extends OperatingHoursStatus {}
 
-export function useOperatingHours(outletId?: number | null) {
+export function useOperatingHours(outletId?: number | null, enabled = true) {
   const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: queryKeys.operatingHours.status(outletId),
     queryFn: () => apiClient<OperatingHoursStatus>(`/outlets/${outletId}/operating-hours`),
-    enabled: outletId !== null && outletId !== undefined,
+    enabled: enabled && outletId !== null && outletId !== undefined,
   })
 
   // There's no realtime push for this (isOpen only ever flips at a known,

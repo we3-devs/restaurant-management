@@ -13,6 +13,10 @@ export const publicQueryKeys = {
 }
 
 export const queryKeys = {
+  menu: {
+    cacheAll: ["menu", "cache"] as const,
+    cache: (outletId?: number | null) => ["menu", "cache", outletId] as const,
+  },
   users: {
     all: ["users"] as const,
     lists: () => [...queryKeys.users.all, "list"] as const,
@@ -135,6 +139,11 @@ export const queryKeys = {
   reports: {
     all: ["reports"] as const,
     detail: (type: string, params?: unknown) => [...queryKeys.reports.all, type, params] as const,
+  },
+  cashRegister: {
+    all: ["cash-register"] as const,
+    openingBalance: (outletId?: number | null) => [...queryKeys.cashRegister.all, "opening-balance", outletId] as const,
+    transactions: (params?: unknown) => [...queryKeys.cashRegister.all, "transactions", params] as const,
   },
   notifications: {
     all: ["notifications"] as const,

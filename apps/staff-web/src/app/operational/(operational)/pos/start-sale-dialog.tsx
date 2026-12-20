@@ -14,7 +14,7 @@ import { Button } from "@rms/ui/button"
 import { Label } from "@rms/ui/label"
 import { Input } from "@rms/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rms/ui/select"
-import { useCreateOrder } from "@rms/api-client/hooks/use-orders"
+import { useCreateOrder, type Order } from "@rms/api-client/hooks/use-orders"
 import { useCustomers } from "@rms/api-client/hooks/use-customers"
 import type { PosBootstrapTable } from "@rms/api-client/hooks/use-bootstrap"
 import { tableSessionName, useOpenTableSession, useTableSessions } from "@rms/api-client/hooks/use-table-sessions"
@@ -41,6 +41,9 @@ export function StartSaleDialog({
   onSaleStarted,
   preselectedTableId,
   tables,
+  tableSessionIdForChooser,
+  tableName,
+  openOrders,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -49,6 +52,10 @@ export function StartSaleDialog({
   preselectedTableId?: number
   /** Already-loaded outlet tables (from usePosBootstrap) — avoids a redundant dining-tables request just to list available ones / resolve the preselected table's name. */
   tables: PosBootstrapTable[]
+  /** Present when this same dialog is choosing/starting the order for a tapped, already-seated table. */
+  tableSessionIdForChooser?: number
+  tableName?: string
+  openOrders?: Order[]
 }) {
   const [orderType, setOrderType] = useState<OrderType>("table")
   const [tableSessionId, setTableSessionId] = useState<string>("")
@@ -65,7 +72,12 @@ export function StartSaleDialog({
   // (it mounts this component in response to the same preselectedTableId);
   // this only owns the form fields. Adjusts state during render (not an
   // effect) — same idiom as useStartSaleDialogState/CheckoutPanel.
-  const { data: sessions } = useTableSessions({ outletId, status: "active", limit: 100 })
+  // These lists are only needed for the general Start Sale form. A
+  // preselected-table dialog already knows the table and stays lightweight.
+  const { data: sessions } = useTableSessions(
+    { outletId, status: "active", limit: 100 },
+    { enabled: open && !preselectedTableId && tableSessionIdForChooser === undefined },
+  )
   const availableTables = tables.filter((table) => table.status === "available")
   const preselectedTable = tables.find((table) => table.id === preselectedTableId)
 
@@ -79,12 +91,12 @@ export function StartSaleDialog({
     setNewTableId(String(preselectedTableId))
     setGuestCount(preselectedTable?.capacity ?? 2)
   }
-  const { data: customers } = useCustomers({ limit: 100 })
+  const { data: customers } = useCustomers({ limit: 100 }, { enabled: open && tableSessionIdForChooser === undefined })
   const openTableSession = useOpenTableSession()
   const createOrder = useCreateOrder()
   const openTableSessionOverride = useOpenTableSession({ closedHoursOverride: true })
   const createOrderOverride = useCreateOrder({ closedHoursOverride: true })
-  const { data: operatingHours } = useOperatingHours(outletId)
+  const { data: operatingHours } = useOperatingHours(outletId, open)
 
   function reset() {
     setOrderType("table")
@@ -128,7 +140,6 @@ export function StartSaleDialog({
 
       toast.success("Sale started")
       reset()
-      onOpenChange(false)
       onSaleStarted(orderId)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to start sale")
@@ -148,18 +159,68 @@ export function StartSaleDialog({
     }
     toast.success("Sale started")
     reset()
-    onOpenChange(false)
     onSaleStarted(orderId)
   }
 
-  const busy = openTableSession.isPending || createOrder.isPending
+  async function handleStartForExistingTable() {
+    try {
+      const order = await createOrder.mutateAsync({
+        outletId,
+        tableSessionId: tableSessionIdForChooser,
+        orderType: "table",
+      })
+      onSaleStarted(order.id)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to start the order")
+    }
+  }
+
+  async function handleStartForExistingTableOverride() {
+    const order = await createOrderOverride.mutateAsync({
+      outletId,
+      tableSessionId: tableSessionIdForChooser,
+      orderType: "table",
+    })
+    onSaleStarted(order.id)
+  }
+
+  const busy =
+    openTableSession.isPending ||
+    openTableSessionOverride.isPending ||
+    createOrder.isPending ||
+    createOrderOverride.isPending
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Start a sale</DialogTitle>
+          <DialogTitle>{tableSessionIdForChooser !== undefined ? tableName ?? "Table orders" : "Start a sale"}</DialogTitle>
         </DialogHeader>
+        {tableSessionIdForChooser !== undefined ? (
+          openOrders?.length ? (
+            <div className="flex flex-col gap-2">
+              {openOrders.map((order) => (
+                <Button key={order.id} variant="outline" className="justify-between" onClick={() => onSaleStarted(order.id)}>
+                  <span>#{order.orderNumber}</span>
+                  <span className="text-xs text-muted-foreground">{order.status}</span>
+                </Button>
+              ))}
+            </div>
+          ) : (
+            <DialogFooter>
+              <Button onClick={handleStartForExistingTable} disabled={busy}>
+                {busy ? "Starting..." : "Start order"}
+              </Button>
+              <ClosedHoursOverrideButton
+                closed={operatingHours?.enabled === true && operatingHours.isOpen === false}
+                label="start order"
+                onConfirm={handleStartForExistingTableOverride}
+                disabled={busy}
+              />
+            </DialogFooter>
+          )
+        ) : (
+          <>
         <div className="space-y-4">
           {preselectedTableId ? (
             <>
@@ -301,6 +362,8 @@ export function StartSaleDialog({
             disabled={busy}
           />
         </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )

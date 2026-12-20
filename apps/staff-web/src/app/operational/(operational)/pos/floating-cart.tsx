@@ -17,6 +17,7 @@ import { useLocalCartContext } from "./local-cart-context"
 export function FloatingCart({ orderId, basePath = "/operational/pos" }: { orderId: number; basePath?: string }) {
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<CartPanelView>("cart")
+  const [printTicket, setPrintTicket] = useState(false)
   const { data: order } = useOrder(orderId)
   const { data: items, isLoading } = useOrderItems(orderId)
   const localCart = useLocalCartContext()
@@ -31,7 +32,7 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
           setOpen(true)
         }}
         aria-label="Open cart"
-        className="fixed right-6 bottom-6 z-30 size-16 rounded-full p-0 shadow-popover"
+        className="fixed right-6 bottom-6 z-30 size-16 rounded-full p-0 shadow-popover xl:hidden"
       >
         <ShoppingCartIcon className="size-6" />
         {isLoading ? (
@@ -45,6 +46,24 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
         )}
         <span className="sr-only">{itemCount} item(s) in cart</span>
       </Button>
+      <aside className="hidden h-full max-h-full min-h-0 w-[min(25vw,24rem)] min-w-80 flex-col overflow-hidden rounded-lg border bg-card p-3 xl:flex">
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <CartPanel
+            orderId={orderId}
+            basePath={basePath}
+            view={view}
+            compact
+            printKitchenTicket={printTicket}
+            onPrintKitchenTicketChange={setPrintTicket}
+            onViewFullCart={() => {
+              setView("cart")
+              setOpen(true)
+            }}
+            onOpenPayment={() => setView("payment")}
+            onBackToCart={() => setView("cart")}
+          />
+        </div>
+      </aside>
       <Dialog
         open={open}
         onOpenChange={(nextOpen) => {
@@ -63,6 +82,8 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
               orderId={orderId}
               basePath={basePath}
               view={view}
+              printKitchenTicket={printTicket}
+              onPrintKitchenTicketChange={setPrintTicket}
               onOpenPayment={() => setView("payment")}
               onBackToCart={() => setView("cart")}
             />

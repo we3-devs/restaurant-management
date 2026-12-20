@@ -1,6 +1,7 @@
 import { openDB, type DBSchema } from "idb"
 import { useQuery } from "@tanstack/react-query"
 import { apiClient } from "../client"
+import { queryKeys } from "../query-keys"
 import type { Food } from "./use-foods"
 import type { FoodVariant } from "./use-food-variants"
 import type { FoodCategory } from "./use-food-categories"
@@ -43,10 +44,13 @@ async function writeMenu(key: string, data: MenuBootstrap) {
 /** Menu only. Orders, sessions, payments, kitchen state and availability stay server-driven. */
 export function useMenu(outletId: number | null) {
   return useQuery({
-    queryKey: ["menu", "cache", outletId],
+    queryKey: queryKeys.menu.cache(outletId),
     enabled: !!outletId && outletId > 0,
     staleTime: 0,
-    refetchInterval: 15_000,
+    // Stock changes invalidate the menu query immediately through local
+    // mutations and the resource websocket. Keep a slower version check as
+    // a fallback while POS stays open.
+    refetchInterval: 60_000,
     queryFn: async () => {
       const key = `outlet:${outletId}`
       const cached = await readMenu(key)

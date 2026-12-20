@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeftIcon, DownloadIcon } from "lucide-react"
@@ -41,23 +41,36 @@ function defaultRange() {
   return { dateFrom: isoDate(from), dateTo: isoDate(to) }
 }
 
+function todayRange() {
+  const today = new Date()
+  if (today.getHours() < 1) today.setDate(today.getDate() - 1)
+  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+  return { dateFrom: date, dateTo: date }
+}
+
 export function ReportView({ slug, label, description }: { slug: ReportType; label: string; description: string }) {
   const router = useRouter()
   // Outlet is already a global concept (see the header switcher) — reports
   // just follow whatever's currently active there instead of asking again.
   const { outletId } = useActiveOutlet()
   const { permissions } = useCurrentUser()
-  const [range, setRange] = useState(defaultRange)
+  const [range, setRange] = useState(() => slug === "payments" ? todayRange() : defaultRange())
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
   const [exporting, setExporting] = useState<string | null>(null)
   const [paymentCategory, setPaymentCategory] = useState<"all" | "paid" | "unpaid" | "credited">("all")
+  const [paymentMethod, setPaymentMethod] = useState("all")
 
   const supportsPaymentCategory = slug === "sales" || slug === "sales-items"
-  const params = { outletId, ...range, search: search || undefined, category: supportsPaymentCategory ? paymentCategory : undefined, page, limit: PAGE_SIZE }
+  const params = { outletId, ...range, search: search || undefined, category: supportsPaymentCategory ? paymentCategory : undefined, method: slug === "payments" && paymentMethod !== "all" ? paymentMethod as "cash" | "card" | "online" | "credit" | "other" : undefined, page, limit: PAGE_SIZE }
   const { data, isLoading, isPlaceholderData } = useReport(slug, params)
   const showSkeleton = useDelayedLoading(isLoading)
   const rowLink = REPORT_ROW_LINK[slug]
+
+  useEffect(() => {
+    if (slug === "payments") setRange(todayRange())
+    setPage(1)
+  }, [slug])
 
   async function handleExport(format: "csv" | "xlsx" | "pdf") {
     setExporting(format)
@@ -110,6 +123,7 @@ export function ReportView({ slug, label, description }: { slug: ReportType; lab
 
       <div className="flex w-full flex-wrap items-center gap-2">
         <Input className="h-9 min-w-[220px] flex-1" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder={SEARCH_PLACEHOLDER[slug]} />
+        {slug === "payments" && <Select value={paymentMethod} onValueChange={(value) => { if (value) { setPaymentMethod(value); setPage(1) } }}><SelectTrigger className="h-9 w-44"><SelectValue placeholder="All payment methods" /></SelectTrigger><SelectContent><SelectItem value="all">All payment methods</SelectItem><SelectItem value="cash">Cash</SelectItem><SelectItem value="card">Card</SelectItem><SelectItem value="online">QR / Online</SelectItem><SelectItem value="credit">Credit</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select>}
         {supportsPaymentCategory && <div className="flex shrink-0 items-center gap-1 rounded-xl border border-border/70 bg-card p-1">{([['all', 'All orders'], ['paid', 'Paid'], ['unpaid', 'Unpaid'], ['credited', 'Credited']] as const).map(([value, buttonLabel]) => <Button key={value} size="sm" variant={paymentCategory === value ? "default" : "ghost"} onClick={() => { setPaymentCategory(value); setPage(1) }}>{buttonLabel}</Button>)}</div>}
       </div>
 
@@ -169,6 +183,7 @@ export function ReportView({ slug, label, description }: { slug: ReportType; lab
           onPageChange={setPage}
         />
       )}
+
     </div>
   )
 }

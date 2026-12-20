@@ -8,6 +8,7 @@ import { SearchIcon, UtensilsIcon } from "lucide-react"
 import { Badge } from "@rms/ui/badge"
 import { Card, CardContent } from "@rms/ui/card"
 import { Input } from "@rms/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rms/ui/select"
 import { CardGridSkeleton } from "@rms/ui/skeletons"
 import { useMenu } from "@rms/api-client/hooks/use-menu"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
@@ -33,7 +34,7 @@ function useColumnCount() {
   return columns
 }
 
-export function FoodGrid({ categoryId }: { categoryId: number | null }) {
+export function FoodGrid({ categoryId, onCategoryChange }: { categoryId: number | null; onCategoryChange: (categoryId: number | null) => void }) {
   const [search, setSearch] = useState("")
   const [variantFood, setVariantFood] = useState<Food | null>(null)
   const { outletId } = useActiveOutlet()
@@ -85,6 +86,9 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
       variant.inventoryAvailable === false || variant.availableQuantity === 0,
     )
   }
+  function variantsForFood(food: Food) {
+    return menu?.foodVariants.filter((variant) => variant.foodId === food.id) ?? []
+  }
   const rows = useMemo(() => {
     const chunked: Food[][] = []
     for (let i = 0; i < items.length; i += columns) {
@@ -107,12 +111,12 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
       toast.error(foodOutOfStock(food) ? `${food.name} is out of stock` : `${food.name} has reached its available stock limit`, { duration: 2200 })
       return
     }
-    if (food.hasVariants) {
+    const variants = variantsForFood(food)
+    if (variants.length > 1) {
       setVariantFood(food)
       return
     }
-    const item = menu?.foodVariants.find((variant) => variant.foodId === food.id && variant.isDefault)
-      ?? menu?.foodVariants.find((variant) => variant.foodId === food.id)
+    const item = variants[0]
     if (!item) {
       toast.error(`${food.name} has no active food item`)
       return
@@ -129,8 +133,8 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
     localCart.addItem({
       foodId: food.id,
       foodName: food.name,
-      foodVariantId: null,
-      variantName: null,
+      foodVariantId: item.id,
+      variantName: item.name === food.name ? null : item.name,
       unitPrice: item.price,
     })
     toast.success(`${food.name} added to cart`, { duration: 1200 })
@@ -184,14 +188,27 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
 
   return (
     <div className="flex flex-1 flex-col gap-3 overflow-hidden">
-      <div className="relative">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search food..."
-          className="pl-8"
-        />
+      <div className="flex shrink-0 items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search food..."
+            className="h-9 pl-8"
+          />
+        </div>
+        <Select value={categoryId === null ? "all" : String(categoryId)} onValueChange={(value) => onCategoryChange(value && value !== "all" ? Number(value) : null)}>
+          <SelectTrigger className="h-9 w-44 shrink-0">
+            <SelectValue placeholder="All categories" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All categories</SelectItem>
+            {menu?.categories.map((category) => (
+              <SelectItem key={category.id} value={String(category.id)}>{category.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {isLoading ? (
@@ -229,10 +246,10 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
                         </p>
                       )}
                       <div className="mt-auto flex items-center justify-between pt-1">
-                        {food.hasVariants ? (
+                        {variantsForFood(food).length > 1 ? (
                           <span className="text-xs text-muted-foreground">Choose variant</span>
                         ) : (
-                          <span className="text-sm font-medium">{menu?.foodVariants.find((variant) => variant.foodId === food.id && variant.isDefault)?.price ?? menu?.foodVariants.find((variant) => variant.foodId === food.id)?.price ?? "—"}</span>
+                          <span className="text-sm font-medium">{variantsForFood(food)[0]?.price ?? "—"}</span>
                         )}
                         <div className="flex items-center gap-1">
           {!foodAvailable(food) && (
@@ -250,12 +267,12 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
                                 +
                               </button>
                             </div>
-                          ) : food.hasVariants ? (
+                          ) : variantsForFood(food).length > 1 ? (
                             <Badge variant="secondary" className="text-xs">variants</Badge>
                           ) : null}
                         </div>
                       </div>
-                      {food.hasVariants && foodQuantity(food) > 0 && (
+                      {variantsForFood(food).length > 1 && foodQuantity(food) > 0 && (
                         <button
                           type="button"
                           onClick={(event) => { event.stopPropagation(); setVariantFood(food) }}
@@ -276,7 +293,7 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
       {variantFood && (
         <VariantPickerDialog
           food={variantFood}
-          variants={menu?.foodVariants.filter((variant) => variant.foodId === variantFood.id) ?? []}
+          variants={variantsForFood(variantFood)}
           getQuantityInCart={(variantId) => cartQuantityForVariant(variantFood.id, variantId)}
           onPick={(variant) => {
             const alreadyInCart = cartQuantityForVariant(variantFood.id, variant.id)

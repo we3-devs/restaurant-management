@@ -26,15 +26,31 @@ function zonedParts(date: Date, timeZone: string): Record<string, number> {
 }
 
 /** Converts a local business date to the corresponding instant without assuming the server timezone. */
-export function startOfBusinessDate(dateOnly: string, timeZone = DEFAULT_BUSINESS_TIMEZONE): Date {
+export function startOfBusinessDate(
+  dateOnly: string,
+  timeZone = DEFAULT_BUSINESS_TIMEZONE,
+  startHour = 0,
+): Date {
   timeZone = normalizeTimeZone(timeZone);
   const [year, month, day] = dateOnly.split('-').map(Number);
-  const utcGuess = Date.UTC(year, month - 1, day);
+  const utcGuess = Date.UTC(year, month - 1, day, startHour);
   const represented = zonedParts(new Date(utcGuess), timeZone);
   const representedAsUtc = Date.UTC(represented.year, represented.month - 1, represented.day,
     represented.hour, represented.minute, represented.second, 0);
   const offset = representedAsUtc - utcGuess;
   return new Date(utcGuess - offset);
+}
+
+/** Returns the local business date, rolling over at the configured opening hour. */
+export function businessDateOnly(
+  now = new Date(),
+  timeZone = DEFAULT_BUSINESS_TIMEZONE,
+  startHour = 0,
+): string {
+  timeZone = normalizeTimeZone(timeZone);
+  const parts = zonedParts(now, timeZone);
+  const calendarDate = `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+  return parts.hour < startHour ? addBusinessDays(calendarDate, -1) : calendarDate;
 }
 
 function addBusinessDays(dateOnly: string, days: number): string {
@@ -50,13 +66,13 @@ export function businessDateRange(
   now = new Date(),
 ): { from: Date; to: Date } {
   timeZone = normalizeTimeZone(timeZone);
-  const todayParts = zonedParts(now, timeZone);
-  const todayOnly = `${todayParts.year}-${String(todayParts.month).padStart(2, '0')}-${String(todayParts.day).padStart(2, '0')}`;
-  const effectiveTo = dateTo ? startOfBusinessDate(addBusinessDays(dateTo, 1), timeZone) : now;
+  const dayStartHour = 1;
+  const todayOnly = businessDateOnly(now, timeZone, dayStartHour);
+  const effectiveTo = dateTo ? startOfBusinessDate(addBusinessDays(dateTo, 1), timeZone, dayStartHour) : now;
   const effectiveFrom = dateFrom
-    ? startOfBusinessDate(dateFrom, timeZone)
+    ? startOfBusinessDate(dateFrom, timeZone, dayStartHour)
     : dateTo
-      ? startOfBusinessDate(addBusinessDays(dateTo, -29), timeZone)
-      : startOfBusinessDate(addBusinessDays(todayOnly, -29), timeZone);
+      ? startOfBusinessDate(addBusinessDays(dateTo, -29), timeZone, dayStartHour)
+      : startOfBusinessDate(addBusinessDays(todayOnly, -29), timeZone, dayStartHour);
   return { from: effectiveFrom, to: effectiveTo.getTime() === now.getTime() ? now : new Date(effectiveTo.getTime() - 1) };
 }

@@ -10,6 +10,7 @@ import { AccessDenied } from "@rms/ui/access-denied"
 import { StaffHeader } from "./staff-header"
 import { StaffTabBar } from "./staff-tab-bar"
 import { StaffOfflineBanner } from "./staff-offline-banner"
+import { OpeningBalanceGate } from "./opening-balance-gate"
 import { isStaffRouteBlockedForRole, staffRoutePermissions } from "./nav-items"
 
 /**
@@ -46,8 +47,9 @@ export default async function StaffLayout({ children }: { children: React.ReactN
       <CurrentUserProvider user={user}>
         <ActiveOutletProvider>
           <RealtimeInvalidationProvider />
+          <OpeningBalanceGate required={user.permissions.includes("cash-register.opening-balance.manage")} />
           <div
-            className="flex min-h-dvh flex-col bg-background"
+            className="flex h-dvh flex-col overflow-hidden bg-background"
             style={{
               paddingLeft: "env(safe-area-inset-left)",
               paddingRight: "env(safe-area-inset-right)",
@@ -55,7 +57,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           >
             <StaffHeader />
             <StaffOfflineBanner />
-            <main className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
+            <main className={`flex min-h-0 flex-1 flex-col p-3 ${pathname.startsWith("/operational/staff/tables") || pathname.startsWith("/operational/staff/transactions") ? "overflow-hidden" : "overflow-y-auto"}`}>
               {allowed ? children : <AccessDenied />}
             </main>
             <StaffTabBar />

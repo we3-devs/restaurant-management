@@ -12,13 +12,11 @@ import { useDiningTables } from "@rms/api-client/hooks/use-dining-tables"
 import { useOrderDeepLink } from "@/features/waiter/use-order-deep-link"
 import { useStartSaleDialogState } from "@/features/waiter/use-start-sale-dialog"
 import { FloorBoard } from "../floor/floor-board"
-import { CategoryTabs } from "./category-tabs"
 import { FloatingCart } from "./floating-cart"
 import { FoodGrid } from "./food-grid"
 import { LocalCartProvider } from "./local-cart-context"
 import { OrderSwitcher } from "./order-switcher"
 import { StartSaleDialog } from "./start-sale-dialog"
-import { TableOrdersDialog } from "./table-orders-dialog"
 
 export default function PosPage() {
   const router = useRouter()
@@ -74,6 +72,18 @@ export default function PosPage() {
   // open — see useStartSaleDialogState.
   const startSale = useStartSaleDialogState(preselectedTableId)
 
+  function handleStartSaleOpenChange(open: boolean) {
+    startSale.onOpenChange(open)
+    if (!open && searchParams.has("tableId")) {
+      const nextParams = new URLSearchParams(searchParams.toString())
+      nextParams.delete("tableId")
+      const query = nextParams.toString()
+      const nextUrl = query ? `/operational/pos?${query}` : "/operational/pos"
+      window.history.replaceState(window.history.state, "", nextUrl)
+    }
+    if (!open && needsOrderChooser) setChooserDismissedForTableId(Number(deepLinkTableId))
+  }
+
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col gap-3">
       <div className="flex items-center justify-between">
@@ -118,36 +128,26 @@ export default function PosPage() {
         </div>
       ) : (
         <LocalCartProvider orderId={activeOrderId}>
-          <div className="flex flex-1 flex-col gap-3 overflow-hidden">
-            <CategoryTabs categoryId={categoryId} onSelect={setCategoryId} />
-            <FoodGrid categoryId={categoryId} />
+          <div className="flex flex-1 flex-col gap-3 overflow-hidden xl:flex-row">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
+              <FoodGrid categoryId={categoryId} onCategoryChange={setCategoryId} />
+            </div>
             <FloatingCart orderId={activeOrderId} />
           </div>
         </LocalCartProvider>
       )}
 
-      {needsOrderChooser && deepLinkSession && effectiveOutletId && (
-        <TableOrdersDialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setChooserDismissedForTableId(Number(deepLinkTableId))
-          }}
-          tableName={deepLinkTableForChooser?.name ?? "Loading…"}
-          tableSessionId={deepLinkSession.id}
-          outletId={effectiveOutletId}
-          orders={openOrdersForDeepLinkSession}
-          onSelectOrder={(orderId) => router.replace(`/operational/pos?orderId=${orderId}`)}
-        />
-      )}
-
-      {startSale.mounted && effectiveOutletId && (
+      {(startSale.mounted || needsOrderChooser) && effectiveOutletId && (
         <StartSaleDialog
-          open={startSale.open}
-          onOpenChange={startSale.onOpenChange}
+          open={startSale.open || needsOrderChooser}
+          onOpenChange={handleStartSaleOpenChange}
           outletId={effectiveOutletId}
-          onSaleStarted={(orderId) => router.push(`/operational/pos?orderId=${orderId}`)}
+          onSaleStarted={(orderId) => { startSale.onOpenChange(false); router.push(`/operational/pos?orderId=${orderId}`) }}
           preselectedTableId={preselectedTableId}
           tables={tables.data?.data ?? []}
+          tableSessionIdForChooser={needsOrderChooser ? deepLinkSession?.id : undefined}
+          tableName={deepLinkTableForChooser?.name}
+          openOrders={needsOrderChooser ? openOrdersForDeepLinkSession : undefined}
         />
       )}
     </div>
