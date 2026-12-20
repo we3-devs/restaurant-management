@@ -15,7 +15,7 @@ const CLOSED_STATUSES = new Set(["completed", "cancelled"])
  * going back through /floor. A table session can carry more than one open
  * order now, so those are grouped into a single "R2" entry (not one row per
  * order) — picking it goes to ?tableId=, which pos/page.tsx already resolves
- * into either the lone order or a TableOrdersDialog to choose/start one.
+ * into either the lone order or the table flow dialog to choose/start one.
  * Orders with no table session (grab-and-go/stay/delivery) still list
  * individually by order number, since there's nothing to group them under.
  */

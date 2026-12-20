@@ -14,7 +14,6 @@ import { FloatingCart } from "@/app/operational/(operational)/pos/floating-cart"
 import { FoodGrid } from "@/app/operational/(operational)/pos/food-grid"
 import { LocalCartProvider } from "@/app/operational/(operational)/pos/local-cart-context"
 import { StartSaleDialog } from "@/app/operational/(operational)/pos/start-sale-dialog"
-import { TableOrdersDialog } from "@/app/operational/(operational)/pos/table-orders-dialog"
 
 const BASE_PATH = "/operational/staff/tables"
 
@@ -34,23 +33,23 @@ export default function StaffTablesPage() {
   const tables = useDiningTables({ outletId: effectiveOutletId ?? undefined, limit: 100 }, { enabled: !!effectiveOutletId && !activeOrderId })
   const startSale = useStartSaleDialogState(preselectedTableId)
 
+  function clearTableDeepLink() {
+    if (!params.has("tableId")) return
+    const nextParams = new URLSearchParams(params.toString())
+    nextParams.delete("tableId")
+    const query = nextParams.toString()
+    const nextUrl = query ? `${BASE_PATH}?${query}` : BASE_PATH
+    window.history.replaceState(window.history.state, "", nextUrl)
+  }
+
   function handleStartSaleOpenChange(open: boolean) {
     startSale.onOpenChange(open)
-    if (!open && params.has("tableId")) {
-      // Dismissing the preselected-table dialog means the table deep link has
-      // been handled. Clear it even if resolution has just changed
-      // preselectedTableId while the dialog was closing.
-      const nextParams = new URLSearchParams(params.toString())
-      nextParams.delete("tableId")
-      const query = nextParams.toString()
-      router.replace(query ? `${BASE_PATH}?${query}` : BASE_PATH, { scroll: false })
-    }
+    if (!open) clearTableDeepLink()
   }
 
   return <div className="flex h-full min-h-0 flex-1 flex-col gap-3 overflow-hidden">
     <div className="flex items-center justify-between gap-2"><h1 className="text-lg font-semibold">{activeOrderId ? "Order" : "Tables"}</h1>{activeOrderId ? <Button variant="outline" size="sm" onClick={() => router.push(BASE_PATH)}>New sale</Button> : effectiveOutletId && !isResolvingTableDeepLink && <Button size="sm" onClick={startSale.openDialog}>Start sale</Button>}</div>
     {!effectiveOutletId ? <p className="text-sm text-muted-foreground">Select an outlet to start.</p> : !activeOrderId ? <div className="flex-1 overflow-y-auto"><FloorBoard outletId={effectiveOutletId} basePath={BASE_PATH} showHeader={false} /></div> : isCancelledOrder ? <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center"><p className="text-sm font-medium">This order was cancelled</p><p className="text-sm text-muted-foreground">It can no longer be edited.</p><Button onClick={() => router.push(BASE_PATH)}>Back to tables</Button></div> : <LocalCartProvider orderId={activeOrderId}><div className="flex flex-1 flex-col gap-3 overflow-hidden xl:flex-row"><div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden"><FoodGrid categoryId={categoryId} onCategoryChange={setCategoryId} /></div><FloatingCart orderId={activeOrderId} basePath={BASE_PATH} /></div></LocalCartProvider>}
-    {needsOrderChooser && deepLinkSession && effectiveOutletId && <TableOrdersDialog open onOpenChange={(open) => { if (!open) setChooserDismissedForTableId(Number(deepLinkTableId)) }} tableName={deepLinkTableForChooser?.name ?? "Loading…"} tableSessionId={deepLinkSession.id} outletId={effectiveOutletId} orders={openOrdersForDeepLinkSession} onSelectOrder={(orderId) => router.replace(`${BASE_PATH}?orderId=${orderId}`)} />}
-    {startSale.mounted && effectiveOutletId && <StartSaleDialog open={startSale.open} onOpenChange={handleStartSaleOpenChange} outletId={effectiveOutletId} onSaleStarted={(orderId) => router.push(`${BASE_PATH}?orderId=${orderId}`)} preselectedTableId={preselectedTableId} tables={tables.data?.data ?? []} />}
+    {(startSale.mounted || needsOrderChooser) && effectiveOutletId && <StartSaleDialog open={startSale.open || needsOrderChooser} onOpenChange={(open) => { handleStartSaleOpenChange(open); if (!open && needsOrderChooser) setChooserDismissedForTableId(Number(deepLinkTableId)) }} outletId={effectiveOutletId} onSaleStarted={(orderId) => { startSale.onOpenChange(false); router.push(`${BASE_PATH}?orderId=${orderId}`) }} preselectedTableId={preselectedTableId} tables={tables.data?.data ?? []} tableSessionIdForChooser={needsOrderChooser ? deepLinkSession?.id : undefined} tableName={deepLinkTableForChooser?.name} openOrders={needsOrderChooser ? openOrdersForDeepLinkSession : undefined} />}
   </div>
 }
