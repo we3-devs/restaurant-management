@@ -78,6 +78,7 @@ export function CartPanel({
   basePath = "/operational/pos",
   view,
   compact = false,
+  onViewFullCart,
   onOpenPayment,
   onBackToCart,
 }: {
@@ -85,6 +86,7 @@ export function CartPanel({
   basePath?: string
   view: CartPanelView
   compact?: boolean
+  onViewFullCart?: () => void
   onOpenPayment: () => void
   onBackToCart: () => void
 }) {
@@ -100,7 +102,60 @@ export function CartPanel({
     return <CompletedSaleSummary order={order} tablesPath={tablesPath} />
   }
 
-  return <EditableCart orderId={orderId} view={view} compact={compact} onOpenPayment={onOpenPayment} onBackToCart={onBackToCart} />
+  if (compact) return <CompactCartSummary order={order} onViewFullCart={onViewFullCart} />
+
+  return <EditableCart orderId={orderId} view={view} compact={false} onOpenPayment={onOpenPayment} onBackToCart={onBackToCart} />
+}
+
+function CompactCartSummary({
+  order,
+  onViewFullCart,
+}: {
+  order?: Order
+  onViewFullCart?: () => void
+}) {
+  const menu = useMenu(order?.outletId ?? null).data
+  const localCart = useLocalCartContext()
+  const localTotal = localCart.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+  const estimatedBalance = Math.max(0, (order?.dueAmount ?? 0) + localTotal)
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold">Cart</h2>
+        <span className="text-xs text-muted-foreground">{localCart.items.reduce((sum, item) => sum + item.quantity, 0)} unplaced</span>
+      </div>
+      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+        {localCart.items.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No unplaced items.</p>
+        ) : localCart.items.map((item) => {
+          const variants = menu?.foodVariants.filter((variant) => variant.foodId === item.foodId) ?? []
+          const selectedVariant = variants.find((variant) => variant.id === item.foodVariantId)
+            ?? variants.find((variant) => variant.isDefault)
+            ?? variants[0]
+          const quantityInCart = localCart.items
+            .filter((cartItem) => cartItem.foodId === item.foodId && cartItem.foodVariantId === item.foodVariantId)
+            .reduce((sum, cartItem) => sum + cartItem.quantity, 0)
+          return (
+            <LocalCartItemRow
+              key={item.localId}
+              item={item}
+              availableQuantity={selectedVariant?.availableQuantity ?? null}
+              quantityInCart={quantityInCart}
+              compact
+            />
+          )
+        })}
+      </div>
+      <div className="space-y-1 rounded-md border border-input bg-muted/20 p-2 text-xs">
+        <p className="font-semibold">Payment summary (estimate)</p>
+        <div className="flex justify-between"><span className="text-muted-foreground">Subtotal before adding items</span><span>{(order?.subtotal ?? 0).toFixed(2)}</span></div>
+        {localTotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{localTotal.toFixed(2)}</span></div>}
+        <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance</span><span>{estimatedBalance.toFixed(2)}</span></div>
+      </div>
+      <Button size="sm" variant="outline" onClick={onViewFullCart}>View full cart</Button>
+    </div>
+  )
 }
 
 function CompletedSaleSummary({
@@ -476,16 +531,14 @@ function EditableCart({
               </div>
             )}
       </div>
-      {(localCart.items.length > 0 || compact) && (
-        <div className="space-y-1 rounded-lg border border-input bg-muted/20 p-3 text-sm" aria-label="Estimated payment summary before placing order">
-          <p className="mb-2 font-semibold">Payment summary (estimate)</p>
-          <div className="flex justify-between"><span className="text-muted-foreground">Subtotal before adding these items</span><span>{(order?.subtotal ?? 0).toFixed(2)}</span></div>
-          {unsentSubtotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{unsentSubtotal.toFixed(2)}</span></div>}
-          {estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>-{(estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0)).toFixed(2)}</span></div>}
-          {(order?.paidAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Already paid</span><span>{order!.paidAmount.toFixed(2)}</span></div>}
-          <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance after placing</span><span>{estimatedDue.toFixed(2)}</span></div>
-        </div>
-      )}
+      <div className="space-y-1 rounded-lg border border-input bg-muted/20 p-3 text-sm" aria-label="Estimated payment summary before placing order">
+        <p className="mb-2 font-semibold">Payment summary (estimate)</p>
+        <div className="flex justify-between"><span className="text-muted-foreground">Subtotal before adding these items</span><span>{(order?.subtotal ?? 0).toFixed(2)}</span></div>
+        {unsentSubtotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{unsentSubtotal.toFixed(2)}</span></div>}
+        {estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>-{(estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0)).toFixed(2)}</span></div>}
+        {(order?.paidAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Already paid</span><span>{order!.paidAmount.toFixed(2)}</span></div>}
+        <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance after placing</span><span>{estimatedDue.toFixed(2)}</span></div>
+      </div>
       {heldCount > 0 && (
         <>
         <Button

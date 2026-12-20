@@ -52,6 +52,10 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
             basePath={basePath}
             view={view}
             compact
+            onViewFullCart={() => {
+              setView("cart")
+              setOpen(true)
+            }}
             onOpenPayment={() => setView("payment")}
             onBackToCart={() => setView("cart")}
           />
