@@ -7,7 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rms/ui/table"
 import { DataTablePagination } from "@/components/data-table-pagination"
 import { useDailyCashTransactions } from "@rms/api-client/hooks/use-cash-register"
+import { useTodayOpeningBalance } from "@rms/api-client/hooks/use-cash-register"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
+import { useCurrentUser } from "@rms/auth/current-user-context"
 
 const PAGE_SIZE = 30
 const METHODS = [
@@ -36,6 +38,9 @@ function money(value: unknown) {
 
 export default function StaffTransactionsPage() {
   const { outletId } = useActiveOutlet()
+  const user = useCurrentUser()
+  const canSetOpeningBalance = user.permissions.includes("cash-register.opening-balance.manage")
+  const openingBalance = useTodayOpeningBalance(outletId, canSetOpeningBalance)
   const [date, setDate] = useState(businessToday)
   const [method, setMethod] = useState("all")
   const [page, setPage] = useState(1)
@@ -58,7 +63,8 @@ export default function StaffTransactionsPage() {
       <div className="shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-bold">Transactions</h1>
-          {data && data.openingBalance == null && <Button size="sm" onClick={() => window.dispatchEvent(new Event("open-opening-balance"))}>Set opening balance</Button>}
+          {date === today && canSetOpeningBalance && !openingBalance.isLoading && !openingBalance.data?.balance && <Button size="sm" onClick={() => window.dispatchEvent(new Event("open-opening-balance"))}>Set opening balance</Button>}
+          {!canSetOpeningBalance && data?.openingBalance == null && <span className="text-xs text-muted-foreground">Opening balance permission required</span>}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">Each payment and refund is separate. Business day rolls over at 1:00 AM.</p>
       </div>
