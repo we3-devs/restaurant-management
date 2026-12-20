@@ -7,7 +7,6 @@ import { ArrowLeftIcon, DownloadIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DataTablePagination } from "@/components/data-table-pagination"
 import { DateRangeFilter } from "@/components/date-range-filter"
 import { Input } from "@/components/ui/input"
@@ -18,7 +17,6 @@ import { useDelayedLoading } from "@/components/ui/use-delayed-loading"
 import { downloadReportExport, useReport, type ReportType } from "@/hooks/use-reports"
 import { useActiveOutlet } from "@/lib/outlet/active-outlet-context"
 import { useCurrentUser } from "@/lib/auth/current-user-context"
-import { useSetTodayOpeningBalance, useTodayOpeningBalance } from "@rms/api-client/hooks/use-cash-register"
 import { usePageTitle } from "@rms/ui/use-page-title"
 import { REPORT_GROUPS, REPORT_ROW_LINK, SEARCH_PLACEHOLDER } from "../report-catalog"
 
@@ -62,10 +60,6 @@ export function ReportView({ slug, label, description }: { slug: ReportType; lab
   const [exporting, setExporting] = useState<string | null>(null)
   const [paymentCategory, setPaymentCategory] = useState<"all" | "paid" | "unpaid" | "credited">("all")
   const [paymentMethod, setPaymentMethod] = useState("all")
-  const [openingAmount, setOpeningAmount] = useState("")
-  const canSetOpeningBalance = permissions.includes("cash-register.opening-balance.manage")
-  const openingBalance = useTodayOpeningBalance(outletId, slug === "payments" && canSetOpeningBalance)
-  const setOpeningBalance = useSetTodayOpeningBalance(outletId ?? 0)
 
   const supportsPaymentCategory = slug === "sales" || slug === "sales-items"
   const params = { outletId, ...range, search: search || undefined, category: supportsPaymentCategory ? paymentCategory : undefined, method: slug === "payments" && paymentMethod !== "all" ? paymentMethod as "cash" | "card" | "online" | "credit" | "other" : undefined, page, limit: PAGE_SIZE }
@@ -77,18 +71,6 @@ export function ReportView({ slug, label, description }: { slug: ReportType; lab
     if (slug === "payments") setRange(todayRange())
     setPage(1)
   }, [slug])
-
-  async function saveOpeningBalance() {
-    const amount = Number(openingAmount)
-    if (!Number.isFinite(amount) || amount < 0) return
-    try {
-      await setOpeningBalance.mutateAsync(amount)
-      toast.success("Opening cash balance saved")
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save opening balance")
-      openingBalance.refetch()
-    }
-  }
 
   async function handleExport(format: "csv" | "xlsx" | "pdf") {
     setExporting(format)
@@ -202,26 +184,6 @@ export function ReportView({ slug, label, description }: { slug: ReportType; lab
         />
       )}
 
-      {slug === "payments" && canSetOpeningBalance && (
-        <Dialog open={!openingBalance.isLoading && !openingBalance.data?.balance} onOpenChange={() => {}}>
-          <DialogContent showCloseButton={false}>
-            <DialogHeader>
-              <DialogTitle>Set today’s opening cash balance</DialogTitle>
-              <p className="text-sm text-muted-foreground">Count the cash in the register before taking payments. This is required once each business day.</p>
-            </DialogHeader>
-            <div className="space-y-2">
-              <label htmlFor="opening-cash" className="text-sm font-medium">Opening cash (Rs.)</label>
-              <Input id="opening-cash" type="number" min="0" step="0.01" value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} />
-              {openingBalance.isError && <p className="text-sm text-destructive">Could not load today’s record. Saving will check the server before creating it.</p>}
-            </div>
-            <DialogFooter>
-              <Button onClick={saveOpeningBalance} disabled={setOpeningBalance.isPending || !openingAmount || Number(openingAmount) < 0}>
-                {setOpeningBalance.isPending ? "Saving…" : "Save opening balance"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
     </div>
   )
 }

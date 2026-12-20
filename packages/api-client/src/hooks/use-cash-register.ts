@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { apiClient } from "../client"
-import { toQueryString } from "../types"
+import { toQueryString, type PaginatedResponse } from "../types"
 import { queryKeys } from "../query-keys"
 
 export interface CashOpeningBalance {
@@ -15,6 +15,34 @@ export interface CashOpeningBalance {
 interface TodayOpeningBalanceResponse {
   businessDate: string
   balance: CashOpeningBalance | null
+}
+
+export interface DailyCashTransaction {
+  id: number
+  paymentNumber: string
+  orderId: number
+  orderNumber: string
+  type: "payment" | "refund"
+  method: "cash" | "card" | "online" | "credit" | "other"
+  amount: number
+  status: string
+  paidAt: string
+}
+
+export interface DailyCashTransactionsParams {
+  outletId: number | null
+  date: string
+  method?: DailyCashTransaction["method"]
+  page?: number
+  limit?: number
+}
+
+export function useDailyCashTransactions(params: DailyCashTransactionsParams) {
+  return useQuery({
+    queryKey: queryKeys.cashRegister.transactions(params),
+    queryFn: () => apiClient<PaginatedResponse<DailyCashTransaction> & { businessDate: string }>(`/cash-register/transactions${toQueryString(params)}`),
+    enabled: params.outletId !== null,
+  })
 }
 
 export function useTodayOpeningBalance(outletId: number | null, enabled = true) {

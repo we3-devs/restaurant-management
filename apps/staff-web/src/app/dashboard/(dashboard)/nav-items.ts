@@ -38,7 +38,6 @@ export const navGroupDefs: NavGroupDef[] = [
       { href: "/dashboard/overview/view-table", label: "View Tables", permission: "dining-tables.view" },
       { href: "/dashboard/overview/orders", label: "Orders", permission: "orders.view" },
       { href: "/dashboard/overview/sales", label: "Sales", permission: "reports.view" },
-      { href: "/dashboard/overview/reports/payments", label: "Transactions", permission: "reports.view" },
       { href: "/dashboard/overview/invoices", label: "Invoices", permission: "orders.view" },
       { href: "/dashboard/overview/reports", label: "Reports", permission: "reports.view" },
       { href: "/dashboard/overview/assets", label: "View assets", permission: "dashboard.view" },

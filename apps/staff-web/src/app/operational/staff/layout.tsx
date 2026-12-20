@@ -10,6 +10,7 @@ import { AccessDenied } from "@rms/ui/access-denied"
 import { StaffHeader } from "./staff-header"
 import { StaffTabBar } from "./staff-tab-bar"
 import { StaffOfflineBanner } from "./staff-offline-banner"
+import { OpeningBalanceGate } from "./opening-balance-gate"
 import { isStaffRouteBlockedForRole, staffRoutePermissions } from "./nav-items"
 
 /**
@@ -46,6 +47,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
       <CurrentUserProvider user={user}>
         <ActiveOutletProvider>
           <RealtimeInvalidationProvider />
+          <OpeningBalanceGate required={user.permissions.includes("cash-register.opening-balance.manage")} />
           <div
             className="flex h-dvh flex-col overflow-hidden bg-background"
             style={{

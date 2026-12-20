@@ -139,6 +139,7 @@ export const queryKeys = {
   cashRegister: {
     all: ["cash-register"] as const,
     openingBalance: (outletId?: number | null) => [...queryKeys.cashRegister.all, "opening-balance", outletId] as const,
+    transactions: (params?: unknown) => [...queryKeys.cashRegister.all, "transactions", params] as const,
   },
   notifications: {
     all: ["notifications"] as const,

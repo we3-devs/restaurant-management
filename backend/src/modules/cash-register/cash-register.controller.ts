@@ -7,6 +7,7 @@ import { RequirePermissions } from '../auth/decorators/require-permissions.decor
 import { OutletAccessService } from '../auth/outlet-access.service';
 import { User } from '../users/entities/user.entity';
 import { CashRegisterService } from './cash-register.service';
+import { ListDailyTransactionsQueryDto } from './dto/list-daily-transactions-query.dto';
 
 class SetOpeningCashBalanceDto {
   @Type(() => Number)
@@ -17,14 +18,22 @@ class SetOpeningCashBalanceDto {
 
 @ApiTags('cash-register')
 @ApiBearerAuth()
-@Controller('cash-register/opening-balance/today')
+@Controller('cash-register')
 export class CashRegisterController {
   constructor(
     private readonly cashRegister: CashRegisterService,
     private readonly outletAccess: OutletAccessService,
   ) {}
 
-  @Get()
+  @Get('transactions')
+  @RequirePermissions('order-payments.view')
+  @ApiOperation({ summary: 'Lists payment ledger transactions for one outlet business day' })
+  async listTransactions(@Query() query: ListDailyTransactionsQueryDto, @CurrentUser() user: User) {
+    await this.outletAccess.assertOutletAccess(user.id, query.outletId);
+    return this.cashRegister.listDailyTransactions(query);
+  }
+
+  @Get('opening-balance/today')
   @RequirePermissions('cash-register.opening-balance.manage')
   @ApiOperation({ summary: "Gets today's outlet opening cash balance" })
   async getToday(@Query('outletId', ParseIntPipe) outletId: number, @CurrentUser() user: User) {
@@ -32,7 +41,7 @@ export class CashRegisterController {
     return this.cashRegister.getToday(outletId);
   }
 
-  @Post()
+  @Post('opening-balance/today')
   @RequirePermissions('cash-register.opening-balance.manage')
   @ApiOperation({ summary: "Records today's outlet opening cash balance once" })
   async setToday(

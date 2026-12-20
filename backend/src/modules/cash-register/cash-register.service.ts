@@ -2,17 +2,22 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
+  businessDateRange,
   businessDateOnly,
   DEFAULT_BUSINESS_TIMEZONE,
 } from '../../common/reporting/reporting-date.util';
 import { SettingsService } from '../settings/settings.service';
+import { OrderPayment } from '../order-payments/entities/order-payment.entity';
 import { CashOpeningBalance } from './entities/cash-opening-balance.entity';
+import { ListDailyTransactionsQueryDto } from './dto/list-daily-transactions-query.dto';
 
 @Injectable()
 export class CashRegisterService {
   constructor(
     @InjectRepository(CashOpeningBalance)
     private readonly balances: Repository<CashOpeningBalance>,
+    @InjectRepository(OrderPayment)
+    private readonly payments: Repository<OrderPayment>,
     private readonly settings: SettingsService,
   ) {}
 
@@ -49,5 +54,43 @@ export class CashRegisterService {
       }
       throw error;
     }
+  }
+
+  async listDailyTransactions(query: ListDailyTransactionsQueryDto) {
+    const business = await this.settings.getBusinessSettings();
+    const timezone =
+      typeof business.timezone === 'string' && business.timezone
+        ? business.timezone
+        : DEFAULT_BUSINESS_TIMEZONE;
+    const businessDate = query.date ?? businessDateOnly(new Date(), timezone, 1);
+    const { from, to } = businessDateRange(businessDate, businessDate, timezone);
+    const qb = this.payments.manager
+      .createQueryBuilder()
+      .select('payment.id', 'id')
+      .addSelect('payment.payment_number', 'paymentNumber')
+      .addSelect('payment.order_id', 'orderId')
+      .addSelect('"order".order_number', 'orderNumber')
+      .addSelect('payment.type', 'type')
+      .addSelect('payment.method', 'method')
+      .addSelect('payment.amount', 'amount')
+      .addSelect('payment.status', 'status')
+      .addSelect('COALESCE(payment.paid_at, payment.created_at)', 'paidAt')
+      .from('order_payments', 'payment')
+      .innerJoin('orders', 'order', '"order".id = payment.order_id')
+      .where('payment.outlet_id = :outletId', { outletId: query.outletId })
+      .andWhere("payment.status = 'completed'")
+      .andWhere('COALESCE(payment.paid_at, payment.created_at) BETWEEN :from AND :to', { from, to })
+      .orderBy('COALESCE(payment.paid_at, payment.created_at)', 'DESC');
+    if (query.method) qb.andWhere('payment.method = :method', { method: query.method });
+    const total = await qb.getCount();
+    const data = await qb
+      .offset((query.page - 1) * query.limit)
+      .limit(query.limit)
+      .getRawMany();
+    return {
+      data,
+      businessDate,
+      meta: { page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit) || 1 },
+    };
   }
 }
