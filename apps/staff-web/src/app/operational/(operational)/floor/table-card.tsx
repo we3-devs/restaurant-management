@@ -47,7 +47,7 @@ export function TableCard({
           onClick={() => {
             // Waiters and cashiers use the same staff order-taking page. The
             // overflow button remains the place for role-specific actions.
-            router.push(`${basePath}?tableId=${table.id}`)
+            router.push(`${basePath}?tableId=${table.id}&startSaleKey=${Date.now()}`)
           }}
           className={cn(
             "flex w-full flex-col items-center justify-center gap-0.5 rounded-lg border-2 p-2 text-center transition-colors hover:opacity-80 sm:gap-1 sm:p-4",

@@ -23,6 +23,7 @@ export default function PosPage() {
   const searchParams = useSearchParams()
   const deepLinkOrderId = searchParams.get("orderId")
   const deepLinkTableId = searchParams.get("tableId")
+  const startSaleKey = searchParams.get("startSaleKey")
   const { outletId } = useActiveOutlet()
   const [categoryId, setCategoryId] = useState<number | null>(null)
 
@@ -70,13 +71,14 @@ export default function PosPage() {
   // Lazy: StartSaleDialog (and its table-sessions/customers requests) isn't
   // mounted until the button below is tapped or preselectedTableId forces it
   // open — see useStartSaleDialogState.
-  const startSale = useStartSaleDialogState(preselectedTableId)
+  const startSale = useStartSaleDialogState(preselectedTableId, startSaleKey)
 
   function handleStartSaleOpenChange(open: boolean) {
     startSale.onOpenChange(open)
     if (!open && searchParams.has("tableId")) {
       const nextParams = new URLSearchParams(searchParams.toString())
       nextParams.delete("tableId")
+      nextParams.delete("startSaleKey")
       const query = nextParams.toString()
       const nextUrl = query ? `/operational/pos?${query}` : "/operational/pos"
       window.history.replaceState(window.history.state, "", nextUrl)
