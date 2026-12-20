@@ -83,15 +83,6 @@ export default function StaffTransactionsPage() {
         <p className="mt-1 text-sm text-muted-foreground">Each payment and refund is separate. Business day rolls over at 1:00 AM.</p>
       </div>
 
-      {showExpenseForm && <form className="grid shrink-0 gap-2 rounded-lg border bg-card p-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => { event.preventDefault(); if (!outletId || !category) return; createExpense.mutate({ expenseDate: businessToday(), category, description, amount: Number(amount), method: expenseMethod as "cash" | "card" | "online" | "other" }, { onSuccess: () => { setCategory(""); setDescription(""); setAmount(""); setShowExpenseForm(false) } }) }}>
-        <Select value={category} onValueChange={(value) => value && setCategory(value)}><SelectTrigger aria-label="Expense category"><SelectValue placeholder="Select expense category *" /></SelectTrigger><SelectContent>{EXPENSE_CATEGORIES.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
-        <Input aria-label="Expense description" placeholder="Description" value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={500} />
-        <Input aria-label="Expense amount" type="number" min="0.01" step="0.01" placeholder="Amount" value={amount} onChange={(event) => setAmount(event.target.value)} required />
-        <Select value={expenseMethod} onValueChange={(value) => value && setExpenseMethod(value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{["cash", "card", "online", "other"].map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
-        <Button type="submit" disabled={!outletId || !category || createExpense.isPending}>{createExpense.isPending ? "Saving…" : "Save expense"}</Button>
-        {createExpense.isError && <p className="text-sm text-destructive sm:col-span-2 lg:col-span-5">Could not save expense.</p>}
-      </form>}
-
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => changeDate(moveDate(date, -1))}>Previous day</Button>
         <Input aria-label="Transaction business date" className="h-9 w-40" type="date" value={date} max={today} onChange={(event) => changeDate(event.target.value)} />
@@ -118,6 +109,15 @@ export default function StaffTransactionsPage() {
           return <Metric key={item.key} label={item.label} value={data?.summary ? money(total) : "—"} />
         })}
       </section>
+
+      {showExpenseForm && <form className="grid shrink-0 gap-2 rounded-lg border bg-card p-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => { event.preventDefault(); if (!outletId || !category) return; createExpense.mutate({ expenseDate: businessToday(), category, description, amount: Number(amount), method: expenseMethod as "cash" | "card" | "online" | "other" }, { onSuccess: () => { setCategory(""); setDescription(""); setAmount(""); setShowExpenseForm(false) } }) }}>
+        <Select value={category} onValueChange={(value) => value && setCategory(value)}><SelectTrigger aria-label="Expense category"><SelectValue placeholder="Select expense category *" /></SelectTrigger><SelectContent>{EXPENSE_CATEGORIES.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
+        <Input aria-label="Expense description" placeholder="Description" value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={500} />
+        <Input aria-label="Expense amount" type="number" min="0.01" step="0.01" placeholder="Amount" value={amount} onChange={(event) => setAmount(event.target.value)} required />
+        <Select value={expenseMethod} onValueChange={(value) => value && setExpenseMethod(value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{["cash", "card", "online", "other"].map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
+        <Button type="submit" disabled={!outletId || !category || createExpense.isPending}>{createExpense.isPending ? "Saving…" : "Save expense"}</Button>
+        {createExpense.isError && <p className="text-sm text-destructive sm:col-span-2 lg:col-span-5">Could not save expense.</p>}
+      </form>}
 
       <section className="shrink-0 rounded-lg border bg-card">
         <div className="flex items-center justify-between border-b px-3 py-2"><h2 className="font-semibold">Expenses</h2><span className="text-sm text-muted-foreground">{money(expenseTotal)}</span></div>
