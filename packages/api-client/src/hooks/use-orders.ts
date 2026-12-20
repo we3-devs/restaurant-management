@@ -514,7 +514,7 @@ export function useMarkOrderReadyItemServed(orderId: number, outletId: number | 
   })
 }
 
-export function useOrderItems(orderId: number) {
+export function useOrderItems(orderId: number, options?: { poll?: boolean }) {
   const realtimeConnected = useKdsSocketConnected()
 
   return useQuery({
@@ -523,7 +523,10 @@ export function useOrderItems(orderId: number) {
     enabled: orderId > 0,
     // The KDS realtime push is the primary path for kitchen status changes;
     // this poll is the fallback if the socket connection drops.
-    refetchInterval: realtimeConnected ? false : 30_000,
+    // POS cart panels share the parent cart-count observer. Let that one own
+    // the disconnected-socket fallback instead of each mounted panel polling
+    // this same order independently.
+    refetchInterval: options?.poll === false || realtimeConnected ? false : 30_000,
   })
 }
 

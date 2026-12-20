@@ -126,7 +126,7 @@ function CompactCartSummary({
   printKitchenTicket: boolean
   onPrintKitchenTicketChange: (checked: boolean) => void
 }) {
-  const { data: items } = useOrderItems(orderId)
+  const { data: items } = useOrderItems(orderId, { poll: false })
   const menu = useMenu(order?.outletId ?? null).data
   const localCart = useLocalCartContext()
   const addItemsBatch = useAddOrderItemsBatch(orderId)
@@ -294,7 +294,7 @@ function EditableCart({
   onOpenPayment: () => void
   onBackToCart: () => void
 }) {
-  const { data: items, isLoading } = useOrderItems(orderId)
+  const { data: items, isLoading } = useOrderItems(orderId, { poll: false })
   const { data: order } = useOrder(orderId)
   // Every item ordered during this table's whole visit (across every
   // round/order), for the read-only waiter view below — a waiter tracking a

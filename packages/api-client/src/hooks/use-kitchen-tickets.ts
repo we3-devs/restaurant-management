@@ -67,9 +67,9 @@ export function useKdsBootstrap(outletId: number | null) {
     queryKey: queryKeys.kitchenTickets.bootstrap(outletId),
     queryFn: () => apiClient<KdsBootstrap>(`/kitchen-tickets/bootstrap?outletId=${outletId}`),
     enabled: !!outletId && outletId > 0,
-    // The KDS must always perform an initial REST load after the page mounts;
-    // the socket only delivers changes and cannot replace bootstrap data.
-    refetchOnMount: "always",
+    // The socket invalidates cached bootstrap data as changes arrive. Reuse
+    // fresh data when moving between staff screens instead of forcing a
+    // second full bootstrap on every mount.
     refetchOnReconnect: true,
     // Realtime is the primary path. Only poll while the authenticated socket
     // is down/reconnecting, instead of polling continuously while showing a
