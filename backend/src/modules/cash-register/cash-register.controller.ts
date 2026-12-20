@@ -8,6 +8,7 @@ import { OutletAccessService } from '../auth/outlet-access.service';
 import { User } from '../users/entities/user.entity';
 import { CashRegisterService } from './cash-register.service';
 import { ListDailyTransactionsQueryDto } from './dto/list-daily-transactions-query.dto';
+import { CreateExpenseDto } from './dto/create-expense.dto';
 
 class SetOpeningCashBalanceDto {
   @Type(() => Number)
@@ -24,6 +25,21 @@ export class CashRegisterController {
     private readonly cashRegister: CashRegisterService,
     private readonly outletAccess: OutletAccessService,
   ) {}
+
+  @Get('expenses')
+  @RequirePermissions('expenses.view')
+  async listExpenses(@Query('outletId', ParseIntPipe) outletId: number, @Query('date') date: string, @CurrentUser() user: User) {
+    await this.outletAccess.assertOutletAccess(user.id, outletId);
+    return this.cashRegister.listExpenses(outletId, date);
+  }
+
+  @Post('expenses')
+  @RequirePermissions('expenses.manage')
+  @ApiOperation({ summary: 'Records an expense for an outlet' })
+  async createExpense(@Query('outletId', ParseIntPipe) outletId: number, @Body() dto: CreateExpenseDto, @CurrentUser() user: User) {
+    await this.outletAccess.assertOutletAccess(user.id, outletId);
+    return this.cashRegister.createExpense(outletId, user.id, dto);
+  }
 
   @Get('transactions')
   @RequirePermissions('order-payments.view')

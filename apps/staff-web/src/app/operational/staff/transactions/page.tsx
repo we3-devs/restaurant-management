@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DataTablePagination } from "@/components/data-table-pagination"
 import { useDailyCashTransactions } from "@rms/api-client/hooks/use-cash-register"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
+import { useCreateExpense, useExpenses } from "@rms/api-client/hooks/use-expenses"
 
 const PAGE_SIZE = 30
 const METHODS = [
@@ -47,6 +48,13 @@ export default function StaffTransactionsPage() {
     page,
     limit: PAGE_SIZE,
   })
+  const expenses = useExpenses(outletId, date)
+  const createExpense = useCreateExpense(outletId ?? 0)
+  const [showExpenseForm, setShowExpenseForm] = useState(false)
+  const [category, setCategory] = useState("")
+  const [description, setDescription] = useState("")
+  const [amount, setAmount] = useState("")
+  const [expenseMethod, setExpenseMethod] = useState("cash")
 
   function changeDate(nextDate: string) {
     setDate(nextDate)
@@ -58,10 +66,25 @@ export default function StaffTransactionsPage() {
       <div className="shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-bold">Transactions</h1>
+          <Button size="sm" onClick={() => setShowExpenseForm((open) => !open)}>Add expense</Button>
           {date === today && !isLoading && data?.openingBalance == null && <Button size="sm" onClick={() => window.dispatchEvent(new Event("open-opening-balance"))}>Set opening balance</Button>}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">Each payment and refund is separate. Business day rolls over at 1:00 AM.</p>
       </div>
+
+      {showExpenseForm && <form className="grid shrink-0 gap-2 rounded-lg border bg-card p-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => { event.preventDefault(); if (!outletId) return; createExpense.mutate({ expenseDate: businessToday(), category, description, amount: Number(amount), method: expenseMethod as "cash" | "card" | "online" | "other" }, { onSuccess: () => { setCategory(""); setDescription(""); setAmount(""); setShowExpenseForm(false) } }) }}>
+        <Input aria-label="Expense category" placeholder="Category (e.g. Utilities)" value={category} onChange={(event) => setCategory(event.target.value)} required maxLength={120} />
+        <Input aria-label="Expense description" placeholder="Description" value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={500} />
+        <Input aria-label="Expense amount" type="number" min="0.01" step="0.01" placeholder="Amount" value={amount} onChange={(event) => setAmount(event.target.value)} required />
+        <Select value={expenseMethod} onValueChange={(value) => value && setExpenseMethod(value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{["cash", "card", "online", "other"].map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
+        <Button type="submit" disabled={!outletId || createExpense.isPending}>{createExpense.isPending ? "Saving…" : "Save expense"}</Button>
+        {createExpense.isError && <p className="text-sm text-destructive sm:col-span-2 lg:col-span-5">Could not save expense.</p>}
+      </form>}
+
+      <section className="shrink-0 rounded-lg border bg-card">
+        <div className="flex items-center justify-between border-b px-3 py-2"><h2 className="font-semibold">Expenses</h2><span className="text-sm text-muted-foreground">{money((expenses.data ?? []).reduce((sum, item) => sum + Number(item.amount), 0))}</span></div>
+        {expenses.isLoading ? <p className="p-3 text-sm text-muted-foreground">Loading expenses…</p> : !expenses.data?.length ? <p className="p-3 text-sm text-muted-foreground">No expenses for this day.</p> : <div className="max-h-40 overflow-auto">{expenses.data.map((expense) => <div key={expense.id} className="flex items-center justify-between gap-3 border-b px-3 py-2 text-sm last:border-0"><span className="min-w-0"><strong>{expense.category}</strong><span className="ml-2 text-muted-foreground">{expense.description}</span></span><strong className="shrink-0">{money(expense.amount)}</strong></div>)}</div>}
+      </section>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => changeDate(moveDate(date, -1))}>Previous day</Button>

@@ -9,6 +9,8 @@ import {
 import { SettingsService } from '../settings/settings.service';
 import { OrderPayment } from '../order-payments/entities/order-payment.entity';
 import { CashOpeningBalance } from './entities/cash-opening-balance.entity';
+import { CashExpense } from './entities/cash-expense.entity';
+import { CreateExpenseDto } from './dto/create-expense.dto';
 import { ListDailyTransactionsQueryDto } from './dto/list-daily-transactions-query.dto';
 
 @Injectable()
@@ -18,6 +20,7 @@ export class CashRegisterService {
     private readonly balances: Repository<CashOpeningBalance>,
     @InjectRepository(OrderPayment)
     private readonly payments: Repository<OrderPayment>,
+    @InjectRepository(CashExpense) private readonly expenses: Repository<CashExpense>,
     private readonly settings: SettingsService,
   ) {}
 
@@ -28,6 +31,14 @@ export class CashRegisterService {
         ? business.timezone
         : DEFAULT_BUSINESS_TIMEZONE;
     return businessDateOnly(new Date(), timezone, 1);
+  }
+
+  async createExpense(outletId: number, recordedBy: number, dto: CreateExpenseDto) {
+    return this.expenses.save(this.expenses.create({ outletId, recordedBy, ...dto }));
+  }
+
+  async listExpenses(outletId: number, date: string) {
+    return this.expenses.find({ where: { outletId, expenseDate: date }, order: { createdAt: 'DESC' } });
   }
 
   async getToday(outletId: number) {
