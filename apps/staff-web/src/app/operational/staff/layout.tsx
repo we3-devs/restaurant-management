@@ -47,7 +47,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
         <ActiveOutletProvider>
           <RealtimeInvalidationProvider />
           <div
-            className="flex min-h-dvh flex-col bg-background"
+            className="flex h-dvh flex-col overflow-hidden bg-background"
             style={{
               paddingLeft: "env(safe-area-inset-left)",
               paddingRight: "env(safe-area-inset-right)",
@@ -55,7 +55,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           >
             <StaffHeader />
             <StaffOfflineBanner />
-            <main className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
+            <main className={`flex min-h-0 flex-1 flex-col p-3 ${pathname.startsWith("/operational/staff/tables") ? "overflow-hidden" : "overflow-y-auto"}`}>
               {allowed ? children : <AccessDenied />}
             </main>
             <StaffTabBar />
