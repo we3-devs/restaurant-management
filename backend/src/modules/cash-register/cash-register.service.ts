@@ -1,7 +1,10 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { DEFAULT_BUSINESS_TIMEZONE } from '../../common/reporting/reporting-date.util';
+import {
+  businessDateOnly,
+  DEFAULT_BUSINESS_TIMEZONE,
+} from '../../common/reporting/reporting-date.util';
 import { SettingsService } from '../settings/settings.service';
 import { CashOpeningBalance } from './entities/cash-opening-balance.entity';
 
@@ -15,15 +18,11 @@ export class CashRegisterService {
 
   private async businessDate(): Promise<string> {
     const business = await this.settings.getBusinessSettings();
-    const timezone = business.timezone || DEFAULT_BUSINESS_TIMEZONE;
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: timezone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(new Date());
-    const part = (type: string) => parts.find((value) => value.type === type)?.value;
-    return `${part('year')}-${part('month')}-${part('day')}`;
+    const timezone =
+      typeof business.timezone === 'string' && business.timezone
+        ? business.timezone
+        : DEFAULT_BUSINESS_TIMEZONE;
+    return businessDateOnly(new Date(), timezone, 1);
   }
 
   async getToday(outletId: number) {

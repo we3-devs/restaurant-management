@@ -242,7 +242,7 @@ export class DashboardComputeService {
   ): Promise<DashboardSummary['revenueTrend']> {
     const [rows, settlementRows] = await Promise.all([
       this.collectedPaymentsInRange(range)
-        .select("TO_CHAR(COALESCE(payment.paid_at, payment.created_at) AT TIME ZONE 'UTC' AT TIME ZONE :timezone, 'YYYY-MM-DD')", 'date')
+        .select("TO_CHAR((COALESCE(payment.paid_at, payment.created_at) - INTERVAL '1 hour') AT TIME ZONE 'UTC' AT TIME ZONE :timezone, 'YYYY-MM-DD')", 'date')
         .addSelect("COUNT(DISTINCT CASE WHEN payment.type = 'payment' THEN payment.order_id END)", 'orderCount')
         .addSelect("COALESCE(SUM(CASE WHEN payment.type = 'refund' THEN -payment.amount ELSE payment.amount END), 0)", 'grandTotal')
         .groupBy('date')
@@ -250,8 +250,9 @@ export class DashboardComputeService {
         .setParameter('timezone', range.timezone)
         .getRawMany<{ date: string; orderCount: string; grandTotal: string }>(),
       this.settlementsInRange(range)
-        .select("TO_CHAR(settlement.created_at, 'YYYY-MM-DD')", 'date')
+        .select("TO_CHAR((settlement.created_at - INTERVAL '1 hour') AT TIME ZONE 'UTC' AT TIME ZONE :timezone, 'YYYY-MM-DD')", 'date')
         .addSelect('COALESCE(SUM(-settlement.amount), 0)', 'amount')
+        .setParameter('timezone', range.timezone)
         .groupBy('date')
         .getRawMany<{ date: string; amount: string }>(),
     ]);

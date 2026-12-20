@@ -45,6 +45,7 @@ function defaultRange() {
 
 function todayRange() {
   const today = new Date()
+  if (today.getHours() < 1) today.setDate(today.getDate() - 1)
   const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
   return { dateFrom: date, dateTo: date }
 }
