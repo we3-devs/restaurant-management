@@ -12,7 +12,7 @@ import { useState } from "react"
  * re-fetching. Shared by (dashboard)/pos and staff/pos, which render
  * identical Start Sale flows.
  */
-export function useStartSaleDialogState(preselectedTableId: number | undefined) {
+export function useStartSaleDialogState(preselectedTableId: number | undefined, activationKey?: string | null) {
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
 
@@ -27,12 +27,14 @@ export function useStartSaleDialogState(preselectedTableId: number | undefined) 
   // per React's "adjusting state when a prop changes" pattern — same idiom
   // CheckoutPanel/TableSessionCheckout already use for re-seeding fields.
   const [seededTableId, setSeededTableId] = useState<number | undefined>(undefined)
+  const [seededActivationKey, setSeededActivationKey] = useState<string | null | undefined>(undefined)
   if (preselectedTableId === undefined && seededTableId !== undefined) {
     // The table deep link was cleared (for example after dismissing the
     // dialog). Let a later tap on this same table seed and open it again.
     setSeededTableId(undefined)
-  } else if (preselectedTableId !== undefined && preselectedTableId !== seededTableId) {
+  } else if (preselectedTableId !== undefined && (preselectedTableId !== seededTableId || (activationKey != null && activationKey !== seededActivationKey))) {
     setSeededTableId(preselectedTableId)
+    setSeededActivationKey(activationKey)
     setMounted(true)
     setOpen(true)
   }

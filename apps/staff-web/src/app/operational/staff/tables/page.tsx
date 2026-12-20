@@ -22,6 +22,7 @@ export default function StaffTablesPage() {
   const params = useSearchParams()
   const deepLinkOrderId = params.get("orderId")
   const deepLinkTableId = params.get("tableId")
+  const startSaleKey = params.get("startSaleKey")
   const { outletId } = useActiveOutlet()
   const [categoryId, setCategoryId] = useState<number | null>(null)
   const { activeOrderId, deepLinkTableOrder, effectiveOutletId, isResolvingTableDeepLink, preselectedTableId, needsOrderChooser, deepLinkSession, deepLinkTableForChooser, openOrdersForDeepLinkSession, setChooserDismissedForTableId } = useOrderDeepLink({ basePath: BASE_PATH, outletId, deepLinkOrderId, deepLinkTableId })
@@ -31,12 +32,13 @@ export default function StaffTablesPage() {
   useEffect(() => { if (isCompletedOrder) router.replace(BASE_PATH) }, [isCompletedOrder, router])
   useKitchenRealtime(effectiveOutletId)
   const tables = useDiningTables({ outletId: effectiveOutletId ?? undefined, limit: 100 }, { enabled: !!effectiveOutletId && !activeOrderId })
-  const startSale = useStartSaleDialogState(preselectedTableId)
+  const startSale = useStartSaleDialogState(preselectedTableId, startSaleKey)
 
   function clearTableDeepLink() {
     if (!params.has("tableId")) return
     const nextParams = new URLSearchParams(params.toString())
     nextParams.delete("tableId")
+    nextParams.delete("startSaleKey")
     const query = nextParams.toString()
     const nextUrl = query ? `${BASE_PATH}?${query}` : BASE_PATH
     window.history.replaceState(window.history.state, "", nextUrl)
