@@ -43,6 +43,11 @@ export class ListReportQueryDto extends PaginationQueryDto {
   @IsIn(['all', 'paid', 'unpaid', 'credited'])
   category?: 'all' | 'paid' | 'unpaid' | 'credited';
 
+  @ApiPropertyOptional({ enum: ['cash', 'card', 'online', 'credit', 'other'], description: 'For payments: filter transactions by payment method' })
+  @IsOptional()
+  @IsIn(['cash', 'card', 'online', 'credit', 'other'])
+  method?: 'cash' | 'card' | 'online' | 'credit' | 'other';
+
   @ApiPropertyOptional({ description: 'ASC or DESC, defaults to DESC' })
   @IsOptional()
   @IsString()

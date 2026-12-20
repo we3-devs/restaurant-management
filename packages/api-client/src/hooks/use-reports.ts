@@ -55,6 +55,7 @@ export interface ReportParams {
   limit?: number
   credited?: boolean
   category?: "all" | "paid" | "unpaid" | "credited"
+  method?: "cash" | "card" | "online" | "credit" | "other"
 }
 
 export function useReport(type: ReportType, params: ReportParams, options?: { enabled?: boolean }) {

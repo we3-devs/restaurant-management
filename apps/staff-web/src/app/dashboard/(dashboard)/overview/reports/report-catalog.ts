@@ -30,7 +30,7 @@ export const REPORT_GROUPS: ReportGroup[] = [
       { slug: "sales", label: "Sales", description: "Per-order revenue with discount, tax and service charge broken out." },
       { slug: "sales-items", label: "Sales Items", description: "Quantity and value sold per menu item, split by paid and unpaid." },
       { slug: "orders", label: "Orders", description: "Every order with its type, source, status and item count." },
-      { slug: "payments", label: "Payments", description: "The payment ledger — method, type and amount per transaction." },
+      { slug: "payments", label: "Transactions", description: "Each payment and refund as a separate transaction, filterable by day and payment method." },
       { slug: "kitchen-performance", label: "Kitchen Performance", description: "Prep minutes and recall counts per kitchen ticket." },
       { slug: "reservations", label: "Reservations", description: "Bookings with guest counts, status and booking source." },
       { slug: "customers", label: "Customers", description: "Order counts, lifetime spend and last visit per customer." },

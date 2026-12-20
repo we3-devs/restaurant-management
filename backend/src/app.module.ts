@@ -59,6 +59,7 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { OperatingHoursModule } from './modules/operating-hours/operating-hours.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
+import { CashRegisterModule } from './modules/cash-register/cash-register.module';
 import { ShiftsModule } from './modules/shifts/shifts.module';
 import { StockAdjustmentsModule } from './modules/stock-adjustments/stock-adjustments.module';
 import { StockCountsModule } from './modules/stock-counts/stock-counts.module';
@@ -163,6 +164,7 @@ import { AssetsModule } from './modules/assets/assets.module';
     WsTicketsModule,
     UsersModule,
     PermissionsModule,
+    CashRegisterModule,
     OutletsModule,
     OutletDepartmentsModule,
     WarehousesModule,
