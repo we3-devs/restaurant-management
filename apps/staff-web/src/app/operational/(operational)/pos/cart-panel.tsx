@@ -77,12 +77,14 @@ export function CartPanel({
   orderId,
   basePath = "/operational/pos",
   view,
+  compact = false,
   onOpenPayment,
   onBackToCart,
 }: {
   orderId: number
   basePath?: string
   view: CartPanelView
+  compact?: boolean
   onOpenPayment: () => void
   onBackToCart: () => void
 }) {
@@ -98,7 +100,7 @@ export function CartPanel({
     return <CompletedSaleSummary order={order} tablesPath={tablesPath} />
   }
 
-  return <EditableCart orderId={orderId} view={view} onOpenPayment={onOpenPayment} onBackToCart={onBackToCart} />
+  return <EditableCart orderId={orderId} view={view} compact={compact} onOpenPayment={onOpenPayment} onBackToCart={onBackToCart} />
 }
 
 function CompletedSaleSummary({
@@ -138,11 +140,13 @@ function CompletedSaleSummary({
 function EditableCart({
   orderId,
   view,
+  compact,
   onOpenPayment,
   onBackToCart,
 }: {
   orderId: number
   view: CartPanelView
+  compact: boolean
   onOpenPayment: () => void
   onBackToCart: () => void
 }) {
@@ -379,11 +383,11 @@ function EditableCart({
   }
 
   return (
-    <div className="flex w-full min-h-0 flex-col gap-4">
+    <div className={`flex w-full min-h-0 flex-col gap-4 ${compact ? "h-full" : ""}`}>
       {view === "cart" && (
-      <div className="flex flex-col gap-3">
+      <div className={`flex flex-col gap-3 ${compact ? "min-h-0 flex-1" : ""}`}>
       <h2 className="text-sm font-semibold">Cart</h2>
-      <div className="max-h-[65vh] space-y-3 overflow-y-auto">
+      <div className={`${compact ? "min-h-0 flex-1" : "max-h-[65vh]"} space-y-3 overflow-y-auto`}>
         {isLoading && <ListSkeleton count={3} />}
         {!isLoading &&
           pendingCount === 0 &&
