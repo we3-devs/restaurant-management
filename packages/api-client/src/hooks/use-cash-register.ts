@@ -40,7 +40,11 @@ export interface DailyCashTransactionsParams {
 export function useDailyCashTransactions(params: DailyCashTransactionsParams) {
   return useQuery({
     queryKey: queryKeys.cashRegister.transactions(params),
-    queryFn: () => apiClient<PaginatedResponse<DailyCashTransaction> & { businessDate: string }>(`/cash-register/transactions${toQueryString(params)}`),
+    queryFn: () => apiClient<PaginatedResponse<DailyCashTransaction> & {
+      businessDate: string
+      openingBalance: number | null
+      summary: { totalAmount: number; byMethod: Record<string, number> }
+    }>(`/cash-register/transactions${toQueryString(params)}`),
     enabled: params.outletId !== null,
   })
 }

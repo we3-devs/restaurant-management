@@ -81,15 +81,29 @@ export class CashRegisterService {
       .andWhere("payment.status = 'completed'")
       .andWhere('COALESCE(payment.paid_at, payment.created_at) BETWEEN :from AND :to', { from, to })
       .orderBy('COALESCE(payment.paid_at, payment.created_at)', 'DESC');
+    const totalsQb = qb.clone();
     if (query.method) qb.andWhere('payment.method = :method', { method: query.method });
     const total = await qb.getCount();
-    const data = await qb
+    const summaryQuery = totalsQb
+      .select('payment.method', 'method')
+      .addSelect("COALESCE(SUM(CASE WHEN payment.type = 'refund' THEN -payment.amount ELSE payment.amount END), 0)", 'amount')
+      .groupBy('payment.method')
+      .orderBy('payment.method', 'ASC');
+    const [data, totals, openingBalance] = await Promise.all([
+      qb.clone()
       .offset((query.page - 1) * query.limit)
       .limit(query.limit)
-      .getRawMany();
+      .getRawMany(),
+      summaryQuery.getRawMany<{ method: string; amount: string }>(),
+      this.balances.findOne({ where: { outletId: query.outletId, businessDate } }),
+    ]);
+    const byMethod = Object.fromEntries(totals.map((row) => [row.method, Number(row.amount)]));
+    const totalAmount = Object.values(byMethod).reduce((sum, amount) => sum + amount, 0);
     return {
       data,
       businessDate,
+      openingBalance: openingBalance?.amount ?? null,
+      summary: { totalAmount, byMethod },
       meta: { page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit) || 1 },
     };
   }

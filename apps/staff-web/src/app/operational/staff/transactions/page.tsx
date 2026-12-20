@@ -10,6 +10,13 @@ import { useDailyCashTransactions } from "@rms/api-client/hooks/use-cash-registe
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
 
 const PAGE_SIZE = 30
+const METHODS = [
+  { key: "cash", label: "Cash" },
+  { key: "online", label: "QR / Online" },
+  { key: "card", label: "Card" },
+  { key: "credit", label: "Credit" },
+  { key: "other", label: "Other" },
+] as const
 
 function businessToday() {
   const today = new Date()
@@ -47,15 +54,13 @@ export default function StaffTransactionsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold">Transactions</h1>
-          <p className="text-sm text-muted-foreground">Each payment or refund is listed separately. Business day rolls over at 1:00 AM.</p>
-        </div>
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
+      <div className="shrink-0">
+        <h1 className="text-xl font-bold">Transactions</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Each payment and refund is separate. Business day rolls over at 1:00 AM.</p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => changeDate(moveDate(date, -1))}>Previous day</Button>
         <Input aria-label="Transaction business date" className="h-9 w-40" type="date" value={date} max={today} onChange={(event) => changeDate(event.target.value)} />
         <Button variant="outline" size="sm" disabled={date >= today} onClick={() => changeDate(moveDate(date, 1))}>Next day</Button>
@@ -63,54 +68,64 @@ export default function StaffTransactionsPage() {
           <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All payment methods</SelectItem>
-            <SelectItem value="cash">Cash</SelectItem>
-            <SelectItem value="card">Card</SelectItem>
-            <SelectItem value="online">QR / Online</SelectItem>
-            <SelectItem value="credit">Credit</SelectItem>
-            <SelectItem value="other">Other</SelectItem>
+            {METHODS.map((item) => <SelectItem key={item.key} value={item.key}>{item.label}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
 
-      {!outletId ? (
-        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">Select an outlet to view transactions.</p>
-      ) : isError ? (
-        <p className="rounded-lg border border-destructive/40 p-6 text-sm text-destructive">Could not load transactions.</p>
-      ) : isLoading ? (
-        <p className="rounded-lg border p-6 text-sm text-muted-foreground">Loading transactions…</p>
-      ) : !data?.data.length ? (
-        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">No transactions for this day and payment method.</p>
-      ) : (
-        <>
-          <div className="overflow-x-auto rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Payment #</TableHead>
-                  <TableHead>Order #</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Method</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
+      <section aria-label="Daily transaction totals" className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-7">
+        <Metric label="Opening balance" value={data?.openingBalance === null || data?.openingBalance === undefined ? "Not set" : money(data.openingBalance)} />
+        <Metric label="Total amount" value={data ? money(data.summary.totalAmount) : "—"} />
+        {METHODS.map((item) => <Metric key={item.key} label={item.label} value={data ? money(data.summary.byMethod[item.key] ?? 0) : "—"} />)}
+      </section>
+
+      <div className="thin-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border">
+        {!outletId ? (
+          <p className="p-6 text-sm text-muted-foreground">Select an outlet to view transactions.</p>
+        ) : isError ? (
+          <p className="p-6 text-sm text-destructive">Could not load transactions.</p>
+        ) : isLoading ? (
+          <p className="p-6 text-sm text-muted-foreground">Loading transactions…</p>
+        ) : !data?.data.length ? (
+          <p className="p-6 text-sm text-muted-foreground">No transactions for this day and payment method.</p>
+        ) : (
+          <Table>
+            <TableHeader className="sticky top-0 z-10 bg-card">
+              <TableRow className="hover:bg-card">
+                <TableHead className="h-12 text-base font-bold text-foreground">Time</TableHead>
+                <TableHead className="h-12 text-base font-bold text-foreground">Payment #</TableHead>
+                <TableHead className="h-12 text-base font-bold text-foreground">Order #</TableHead>
+                <TableHead className="h-12 text-base font-bold text-foreground">Type</TableHead>
+                <TableHead className="h-12 text-base font-bold text-foreground">Method</TableHead>
+                <TableHead className="h-12 text-right text-base font-bold text-foreground">Amount</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.data.map((transaction) => (
+                <TableRow key={transaction.id} className="text-base">
+                  <TableCell>{new Date(transaction.paidAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</TableCell>
+                  <TableCell className="font-medium">{transaction.paymentNumber}</TableCell>
+                  <TableCell>{transaction.orderNumber}</TableCell>
+                  <TableCell className="capitalize">{transaction.type}</TableCell>
+                  <TableCell>{transaction.method === "online" ? "QR / Online" : <span className="capitalize">{transaction.method}</span>}</TableCell>
+                  <TableCell className="text-right font-bold">{money(transaction.amount)}</TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.data.map((transaction) => (
-                  <TableRow key={transaction.id}>
-                    <TableCell>{new Date(transaction.paidAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</TableCell>
-                    <TableCell>{transaction.paymentNumber}</TableCell>
-                    <TableCell>{transaction.orderNumber}</TableCell>
-                    <TableCell className="capitalize">{transaction.type}</TableCell>
-                    <TableCell className="capitalize">{transaction.method === "online" ? "QR / Online" : transaction.method}</TableCell>
-                    <TableCell className="text-right font-medium">{money(transaction.amount)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <DataTablePagination page={data.meta.page} totalPages={data.meta.totalPages} total={data.meta.total} onPageChange={setPage} />
-        </>
-      )}
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+
+      {data && <div className="shrink-0"><DataTablePagination page={data.meta.page} totalPages={data.meta.totalPages} total={data.meta.total} onPageChange={setPage} /></div>}
+    </div>
+  )
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 rounded-lg border bg-card px-3 py-2.5">
+      <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{value}</p>
     </div>
   )
 }

@@ -57,7 +57,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           >
             <StaffHeader />
             <StaffOfflineBanner />
-            <main className={`flex min-h-0 flex-1 flex-col p-3 ${pathname.startsWith("/operational/staff/tables") ? "overflow-hidden" : "overflow-y-auto"}`}>
+            <main className={`flex min-h-0 flex-1 flex-col p-3 ${pathname.startsWith("/operational/staff/tables") || pathname.startsWith("/operational/staff/transactions") ? "overflow-hidden" : "overflow-y-auto"}`}>
               {allowed ? children : <AccessDenied />}
             </main>
             <StaffTabBar />
