@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { apiClient } from "../client"
 import { toQueryString, type PaginatedResponse } from "../types"
 import { queryKeys } from "../query-keys"
+import { useKdsSocketConnected } from "../realtime/kds-socket"
 
 export interface CashOpeningBalance {
   id: number
@@ -50,12 +51,14 @@ export function useDailyCashTransactions(params: DailyCashTransactionsParams) {
 }
 
 export function useTodayOpeningBalance(outletId: number | null, enabled = true) {
+  const realtimeConnected = useKdsSocketConnected()
+
   return useQuery({
     queryKey: queryKeys.cashRegister.openingBalance(outletId),
     queryFn: () => apiClient<TodayOpeningBalanceResponse>(`/cash-register/opening-balance/today${toQueryString({ outletId })}`),
     enabled: enabled && outletId !== null,
     refetchOnWindowFocus: true,
-    refetchInterval: enabled ? 5_000 : false,
+    refetchInterval: enabled && !realtimeConnected ? 5_000 : false,
     refetchIntervalInBackground: false,
   })
 }
