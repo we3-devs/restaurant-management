@@ -17,6 +17,7 @@ import { useLocalCartContext } from "./local-cart-context"
 export function FloatingCart({ orderId, basePath = "/operational/pos" }: { orderId: number; basePath?: string }) {
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<CartPanelView>("cart")
+  const [printTicket, setPrintTicket] = useState(false)
   const { data: order } = useOrder(orderId)
   const { data: items, isLoading } = useOrderItems(orderId)
   const localCart = useLocalCartContext()
@@ -52,6 +53,8 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
             basePath={basePath}
             view={view}
             compact
+            printKitchenTicket={printTicket}
+            onPrintKitchenTicketChange={setPrintTicket}
             onViewFullCart={() => {
               setView("cart")
               setOpen(true)
@@ -79,6 +82,8 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
               orderId={orderId}
               basePath={basePath}
               view={view}
+              printKitchenTicket={printTicket}
+              onPrintKitchenTicketChange={setPrintTicket}
               onOpenPayment={() => setView("payment")}
               onBackToCart={() => setView("cart")}
             />

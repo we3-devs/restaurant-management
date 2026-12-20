@@ -31,6 +31,7 @@ import { Badge } from "@rms/ui/badge"
 import { BillReceiptDialog } from "@rms/ui/bill-receipt-dialog"
 import { BillSummary } from "@rms/ui/bill-summary"
 import { Button } from "@rms/ui/button"
+import { Checkbox } from "@rms/ui/checkbox"
 import { Input } from "@rms/ui/input"
 import { Label } from "@rms/ui/label"
 import { OrderDiscountForm } from "@rms/ui/order-discount-form"
@@ -62,6 +63,7 @@ import { ORDER_PAYMENT_METHODS } from "@rms/validators/orders"
 import { calculatePaymentTotals } from "@rms/validators/payment-totals"
 import { useLocalCartContext } from "./local-cart-context"
 import type { LocalCartItem } from "./use-local-cart"
+import { openKitchenTicketPrintWindow, printKitchenTicket as printKitchenTicketDocument } from "./kitchen-ticket-print"
 
 const ITEM_STATUS_LABELS: Record<string, string> = {
   sent_to_kitchen: "Accepted",
@@ -79,6 +81,8 @@ export function CartPanel({
   view,
   compact = false,
   onViewFullCart,
+  printKitchenTicket,
+  onPrintKitchenTicketChange,
   onOpenPayment,
   onBackToCart,
 }: {
@@ -87,6 +91,8 @@ export function CartPanel({
   view: CartPanelView
   compact?: boolean
   onViewFullCart?: () => void
+  printKitchenTicket: boolean
+  onPrintKitchenTicketChange: (checked: boolean) => void
   onOpenPayment: () => void
   onBackToCart: () => void
 }) {
@@ -102,17 +108,23 @@ export function CartPanel({
     return <CompletedSaleSummary order={order} tablesPath={tablesPath} />
   }
 
-  if (compact) return <CompactCartSummary order={order} onViewFullCart={onViewFullCart} />
+  if (compact) return <CompactCartSummary orderId={orderId} order={order} onViewFullCart={onViewFullCart} printKitchenTicket={printKitchenTicket} onPrintKitchenTicketChange={onPrintKitchenTicketChange} />
 
-  return <EditableCart orderId={orderId} view={view} compact={false} onOpenPayment={onOpenPayment} onBackToCart={onBackToCart} />
+  return <EditableCart orderId={orderId} view={view} compact={false} printKitchenTicket={printKitchenTicket} onPrintKitchenTicketChange={onPrintKitchenTicketChange} onOpenPayment={onOpenPayment} onBackToCart={onBackToCart} />
 }
 
 function CompactCartSummary({
+  orderId,
   order,
   onViewFullCart,
+  printKitchenTicket,
+  onPrintKitchenTicketChange,
 }: {
+  orderId: number
   order?: Order
   onViewFullCart?: () => void
+  printKitchenTicket: boolean
+  onPrintKitchenTicketChange: (checked: boolean) => void
 }) {
   const { data: items } = useOrderItems(orderId)
   const menu = useMenu(order?.outletId ?? null).data
@@ -131,7 +143,14 @@ function CompactCartSummary({
       toast.error("You're offline — reconnect to place the order")
       return
     }
+    const printWindow = printKitchenTicket ? openKitchenTicketPrintWindow() : null
+    if (printKitchenTicket && !printWindow) {
+      toast.error("Allow pop-ups to print the kitchen ticket")
+      return
+    }
     try {
+      const localItemsToPlace = [...localCart.items]
+      const pendingItemsToPlace = serverPendingItems.filter((item) => !item.isHeld)
       const createdItems = localCart.items.length > 0
         ? await addItemsBatch.mutateAsync({
             items: localCart.items.map((item) => ({
@@ -146,8 +165,15 @@ function CompactCartSummary({
       if (createdItems.length > 0) localCart.clear()
       const ids = [...createdItems.map((item) => item.id), ...sendableServerItemIds]
       if (ids.length > 0) await sendToKitchen.mutateAsync(ids)
+      if (printWindow) {
+        printKitchenTicketDocument(printWindow, order?.orderNumber ?? String(order?.id ?? ""), order?.tableName, [
+          ...localItemsToPlace.map((item) => ({ name: item.variantName && item.variantName !== item.foodName ? `${item.foodName} — ${item.variantName}` : item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+          ...pendingItemsToPlace.map((item) => ({ name: item.variantName && item.variantName !== item.foodName ? `${item.foodName} — ${item.variantName}` : item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+        ])
+      }
       toast.success(`Placed ${unplacedQuantity} item(s)`)
     } catch (error) {
+      printWindow?.close()
       toast.error(error instanceof Error ? error.message : "Failed to place order")
     }
   }
@@ -199,6 +225,10 @@ function CompactCartSummary({
         {localTotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{localTotal.toFixed(2)}</span></div>}
         <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance</span><span>{estimatedBalance.toFixed(2)}</span></div>
       </div>
+      <label className="flex items-center gap-2 text-xs">
+        <Checkbox checked={printKitchenTicket} onCheckedChange={(checked) => onPrintKitchenTicketChange(checked === true)} />
+        Print kitchen ticket
+      </label>
       <Button
         size="sm"
         disabled={unplacedQuantity === 0 || (localCart.items.length === 0 && sendableServerItemIds.length === 0) || addItemsBatch.isPending || sendToKitchen.isPending}
@@ -249,12 +279,16 @@ function EditableCart({
   orderId,
   view,
   compact,
+  printKitchenTicket,
+  onPrintKitchenTicketChange,
   onOpenPayment,
   onBackToCart,
 }: {
   orderId: number
   view: CartPanelView
   compact: boolean
+  printKitchenTicket: boolean
+  onPrintKitchenTicketChange: (checked: boolean) => void
   onOpenPayment: () => void
   onBackToCart: () => void
 }) {
@@ -390,7 +424,14 @@ function EditableCart({
       toast.error("You're offline — reconnect to place the order")
       return
     }
+    const printWindow = printKitchenTicket ? openKitchenTicketPrintWindow() : null
+    if (printKitchenTicket && !printWindow) {
+      toast.error("Allow pop-ups to print the kitchen ticket")
+      return
+    }
     try {
+      const localItemsToPlace = [...localCart.items]
+      const pendingItemsToPlace = serverPendingItems.filter((item) => !item.isHeld)
       // Local cart items only ever touch the network here, as one batch
       // request, instead of one round-trip per add — see
       // orders.service#addItemsBatch.
@@ -409,13 +450,25 @@ function EditableCart({
       } else {
         await sendToKitchen.mutateAsync(serverPendingItems.filter((item) => !item.isHeld).map((item) => item.id))
       }
+      if (printWindow) printKitchenTicketDocument(printWindow, order?.orderNumber ?? String(orderId), order?.tableName, [
+        ...localItemsToPlace.map((item) => ({ name: item.variantName && item.variantName !== item.foodName ? `${item.foodName} — ${item.variantName}` : item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+        ...pendingItemsToPlace.map((item) => ({ name: item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+      ])
       toast.success(`Placed ${pendingCount} item(s) — kitchen items sent to prep, the rest go straight to the waiter`)
     } catch (error) {
+      printWindow?.close()
       toast.error(error instanceof Error ? error.message : "Failed to place order")
     }
   }
 
   async function handlePlaceOrderOverride() {
+    const printWindow = printKitchenTicket ? openKitchenTicketPrintWindow() : null
+    if (printKitchenTicket && !printWindow) {
+      toast.error("Allow pop-ups to print the kitchen ticket")
+      return
+    }
+    const localItemsToPlace = [...localCart.items]
+    const pendingItemsToPlace = serverPendingItems.filter((item) => !item.isHeld)
     if (localCart.items.length > 0) {
       const createdItems = await addItemsBatchOverride.mutateAsync({ items: localCart.items.map((item) => ({ foodId: item.foodId, foodVariantId: item.foodVariantId ?? undefined, quantity: item.quantity, note: item.note || undefined, packagingType: item.packagingType })) })
       localCart.clear()
@@ -423,6 +476,10 @@ function EditableCart({
     } else {
       await sendToKitchenOverride.mutateAsync(serverPendingItems.filter((item) => !item.isHeld).map((item) => item.id))
     }
+    if (printWindow) printKitchenTicketDocument(printWindow, order?.orderNumber ?? String(orderId), order?.tableName, [
+      ...localItemsToPlace.map((item) => ({ name: item.variantName && item.variantName !== item.foodName ? `${item.foodName} — ${item.variantName}` : item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+      ...pendingItemsToPlace.map((item) => ({ name: item.foodName, quantity: item.quantity, note: item.note, packagingType: item.packagingType })),
+    ])
     toast.success(`Placed ${pendingCount} item(s)`)
   }
 
@@ -613,6 +670,10 @@ function EditableCart({
       >
         {isPlacing ? "Placing..." : `Place order${pendingCount > 0 ? ` (${pendingCount})` : ""}`}
       </Button>
+      <label className="flex items-center gap-2 text-xs">
+        <Checkbox checked={printKitchenTicket} onCheckedChange={(checked) => onPrintKitchenTicketChange(checked === true)} />
+        Print kitchen ticket
+      </label>
       <ClosedHoursOverrideButton closed={operatingHours?.enabled === true && operatingHours.isOpen === false} label="place order" onConfirm={handlePlaceOrderOverride} />
       {order && canRecordPayment && (
         <Button
