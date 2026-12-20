@@ -46,7 +46,10 @@ export function useMenu(outletId: number | null) {
     queryKey: ["menu", "cache", outletId],
     enabled: !!outletId && outletId > 0,
     staleTime: 0,
-    refetchInterval: 15_000,
+    // Menu edits are uncommon and every consumer of this hook shares the
+    // same query key. Keep the cache fresh while POS is open without
+    // checking the version endpoint every 15 seconds per active session.
+    refetchInterval: 60_000,
     queryFn: async () => {
       const key = `outlet:${outletId}`
       const cached = await readMenu(key)
