@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@rms/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@rms/ui/dialog"
@@ -11,9 +11,15 @@ import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
 export function OpeningBalanceGate({ required }: { required: boolean }) {
   const { outletId } = useActiveOutlet()
   const [amount, setAmount] = useState("")
+  const [dismissed, setDismissed] = useState(false)
   const balance = useTodayOpeningBalance(outletId, required)
   const save = useSetTodayOpeningBalance(outletId ?? 0)
-  const open = required && !!outletId && !balance.isLoading && !balance.data?.balance
+  const missingBalance = required && !!outletId && !balance.isLoading && !balance.data?.balance
+  const open = missingBalance && !dismissed
+
+  useEffect(() => {
+    setDismissed(false)
+  }, [outletId, balance.data?.businessDate])
 
   async function handleSave() {
     const value = Number(amount)
@@ -29,11 +35,18 @@ export function OpeningBalanceGate({ required }: { required: boolean }) {
 
   if (!required || !outletId) return null
   return (
-    <Dialog open={open} onOpenChange={() => {}}>
-      <DialogContent showCloseButton={false}>
+    <>
+      {missingBalance && dismissed && (
+        <div className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-lg items-center justify-between gap-3 rounded-lg border border-amber-500/50 bg-background p-3 text-sm shadow-lg">
+          <span>Today’s opening cash balance is still required.</span>
+          <Button size="sm" onClick={() => setDismissed(false)}>Set now</Button>
+        </div>
+      )}
+      <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) setDismissed(true) }}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Set today’s opening cash balance</DialogTitle>
-          <p className="text-sm text-muted-foreground">Count the cash in the register before using Operational. You must save this once each business day.</p>
+          <p className="text-sm text-muted-foreground">Count the cash in the register. This is required once each business day; you can dismiss the prompt and return to it from the reminder.</p>
         </DialogHeader>
         <div className="space-y-2">
           <label htmlFor="operational-opening-cash" className="text-sm font-medium">Opening cash (Rs.)</label>
@@ -46,6 +59,7 @@ export function OpeningBalanceGate({ required }: { required: boolean }) {
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+      </Dialog>
+    </>
   )
 }

@@ -33,6 +33,7 @@ export const RESOURCE_QUERY_MAP: Record<string, QueryKeyPrefix[]> = {
   // observe), so this is what keeps the session rollup fresh.
   order_items: [queryKeys.orders.all, queryKeys.orderItems.all, queryKeys.tableSessions.all],
   order_payments: [queryKeys.orders.all, queryKeys.dashboard.all],
+  cash_opening_balances: [queryKeys.cashRegister.all],
   service_requests: [queryKeys.serviceRequests.all],
   units: [queryKeys.units.all],
   unit_conversions: [queryKeys.units.all],

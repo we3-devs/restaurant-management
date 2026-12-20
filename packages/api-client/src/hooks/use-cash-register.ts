@@ -51,6 +51,8 @@ export function useTodayOpeningBalance(outletId: number | null, enabled = true) 
     queryFn: () => apiClient<TodayOpeningBalanceResponse>(`/cash-register/opening-balance/today${toQueryString({ outletId })}`),
     enabled: enabled && outletId !== null,
     refetchOnWindowFocus: true,
+    refetchInterval: enabled ? 5_000 : false,
+    refetchIntervalInBackground: false,
   })
 }
 
