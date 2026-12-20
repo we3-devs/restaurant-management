@@ -75,8 +75,8 @@ export default function StaffTransactionsPage() {
 
       <section aria-label="Daily transaction totals" className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-7">
         <Metric label="Opening balance" value={data?.openingBalance === null || data?.openingBalance === undefined ? "Not set" : money(data.openingBalance)} />
-        <Metric label="Total amount" value={data ? money(data.summary.totalAmount) : "—"} />
-        {METHODS.map((item) => <Metric key={item.key} label={item.label} value={data ? money(data.summary.byMethod[item.key] ?? 0) : "—"} />)}
+        <Metric label="Total amount" value={data?.summary ? money(data.summary.totalAmount) : "—"} />
+        {METHODS.map((item) => <Metric key={item.key} label={item.label} value={data?.summary ? money(data.summary.byMethod[item.key] ?? 0) : "—"} />)}
       </section>
 
       <div className="thin-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border">

@@ -43,7 +43,7 @@ export function useDailyCashTransactions(params: DailyCashTransactionsParams) {
     queryFn: () => apiClient<PaginatedResponse<DailyCashTransaction> & {
       businessDate: string
       openingBalance: number | null
-      summary: { totalAmount: number; byMethod: Record<string, number> }
+      summary?: { totalAmount: number; byMethod: Record<string, number> }
     }>(`/cash-register/transactions${toQueryString(params)}`),
     enabled: params.outletId !== null,
   })
