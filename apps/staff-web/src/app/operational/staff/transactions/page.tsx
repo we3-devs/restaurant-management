@@ -82,8 +82,12 @@ export default function StaffTransactionsPage() {
           value={data?.openingBalance == null ? "Not set" : money(data.openingBalance)}
           action={date === today && !isLoading && data?.openingBalance == null ? <Button size="sm" variant="outline" onClick={() => window.dispatchEvent(new Event("open-opening-balance"))}>Set now</Button> : undefined}
         />
-        <Metric label="Total amount" value={data?.summary ? money(data.summary.totalAmount) : "—"} />
-        {METHODS.map((item) => <Metric key={item.key} label={item.label} value={data?.summary ? money(data.summary.byMethod[item.key] ?? 0) : "—"} />)}
+        <Metric label="Total amount" value={data?.summary ? money(data.summary.totalAmount + (data.openingBalance ?? 0)) : "—"} />
+        {METHODS.map((item) => {
+          const methodTotal = data?.summary?.byMethod[item.key] ?? 0
+          const total = item.key === "cash" ? methodTotal + (data?.openingBalance ?? 0) : methodTotal
+          return <Metric key={item.key} label={item.label} value={data?.summary ? money(total) : "—"} />
+        })}
       </section>
 
       <div className="thin-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border">
