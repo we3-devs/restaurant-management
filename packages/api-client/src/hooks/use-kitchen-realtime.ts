@@ -85,7 +85,6 @@ export function useKitchenRealtime(outletId: number | null): void {
       queryClient.invalidateQueries({ queryKey: queryKeys.serviceRequests.all })
     }
 
-    const subscribe = () => socket.emit("subscribe-outlet", { outletId })
     const onTicketCreated = (ticket: KitchenTicket) => {
       patchTicket(ticket, true)
       invalidateOrders()
@@ -123,17 +122,13 @@ export function useKitchenRealtime(outletId: number | null): void {
     // would only pick up the change on its next unrelated refetch.
     const onOrderStatusUpdated = () => invalidateOrders()
 
-    socket.on("connect", subscribe)
     socket.on("kitchen.ticket.created", onTicketCreated)
     socket.on("kitchen.ticket.updated", onTicketUpdated)
     socket.on("kitchen.item.updated", onItemUpdated)
     socket.on("notification.created", onNotificationCreated)
     socket.on("service_request.created", onServiceRequestCreated)
     socket.on("order.status.updated", onOrderStatusUpdated)
-    if (socket.connected) subscribe()
-
     return () => {
-      socket.off("connect", subscribe)
       socket.off("kitchen.ticket.created", onTicketCreated)
       socket.off("kitchen.ticket.updated", onTicketUpdated)
       socket.off("kitchen.item.updated", onItemUpdated)

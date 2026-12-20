@@ -210,7 +210,6 @@ export function useNotificationsRealtime(
     if (!outletId) return
 
     const socket = acquireKdsSocket()
-    const subscribe = () => socket.emit("subscribe-outlet", { outletId })
     const onNotificationCreated = (notification: AppNotification) => {
       invalidate()
       const isSelf = currentUserId !== undefined && notification.actorUserId === currentUserId
@@ -229,12 +228,9 @@ export function useNotificationsRealtime(
       toast[variant](notification.title, { description: notification.body ?? undefined })
     }
 
-    socket.on("connect", subscribe)
     socket.on("notification.created", onNotificationCreated)
-    if (socket.connected) subscribe()
 
     return () => {
-      socket.off("connect", subscribe)
       socket.off("notification.created", onNotificationCreated)
       releaseKdsSocket()
     }

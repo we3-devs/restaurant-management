@@ -46,11 +46,14 @@ export function useMenu(outletId: number | null) {
   return useQuery({
     queryKey: queryKeys.menu.cache(outletId),
     enabled: !!outletId && outletId > 0,
-    staleTime: 0,
+    // The POS renders this hook from several components. Keep remounts inside
+    // one shared freshness window so each observer doesn't re-check version.
+    // Resource websocket invalidations still refresh it immediately.
+    staleTime: 5 * 60_000,
     // Stock changes invalidate the menu query immediately through local
     // mutations and the resource websocket. Keep a slower version check as
     // a fallback while POS stays open.
-    refetchInterval: 60_000,
+    refetchInterval: 5 * 60_000,
     queryFn: async () => {
       const key = `outlet:${outletId}`
       const cached = await readMenu(key)

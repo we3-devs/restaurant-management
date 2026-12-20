@@ -31,8 +31,8 @@ type ResourceChangedBatch = ResourceChangedPayload[]
 export function RealtimeInvalidationProvider() {
   const queryClient = useQueryClient()
   const { outlets } = useActiveOutlet()
-  const outletIds = outlets.map((o) => o.id).join(",")
-  const subscribedOutletIds = new Set(outlets.map((o) => o.id))
+  const outletIds = [...new Set(outlets.map((o) => o.id))].join(",")
+  const subscribedOutletIds = new Set(outletIds ? outletIds.split(",").map(Number) : [])
 
   useEffect(() => {
     if (!outletIds) return

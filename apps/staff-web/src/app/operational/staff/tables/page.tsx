@@ -31,7 +31,9 @@ export default function StaffTablesPage() {
   const isCompletedOrder = activeOrder?.status === "completed"
   useEffect(() => { if (isCompletedOrder) router.replace(BASE_PATH) }, [isCompletedOrder, router])
   useKitchenRealtime(effectiveOutletId)
-  const tables = useDiningTables({ outletId: effectiveOutletId ?? undefined, limit: 100 }, { enabled: !!effectiveOutletId && !activeOrderId })
+  // FloorBoard also loads the outlet's full table list. Keep this query on
+  // the same key so React Query shares that request with StartSaleDialog.
+  const tables = useDiningTables({ outletId: effectiveOutletId ?? undefined, limit: 500 }, { enabled: !!effectiveOutletId && !activeOrderId })
   const startSale = useStartSaleDialogState(preselectedTableId, startSaleKey)
 
   function clearTableDeepLink() {
