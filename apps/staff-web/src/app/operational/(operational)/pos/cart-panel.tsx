@@ -472,10 +472,11 @@ function EditableCart({
               </div>
             )}
       </div>
-      {localCart.items.length > 0 && (
+      {(localCart.items.length > 0 || compact) && (
         <div className="space-y-1 rounded-lg border border-input bg-muted/20 p-3 text-sm" aria-label="Estimated payment summary before placing order">
           <p className="mb-2 font-semibold">Payment summary (estimate)</p>
-          <div className="flex justify-between"><span className="text-muted-foreground">Subtotal after adding these items</span><span>{estimatedSubtotal.toFixed(2)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Subtotal before adding these items</span><span>{(order?.subtotal ?? 0).toFixed(2)}</span></div>
+          {unsentSubtotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{unsentSubtotal.toFixed(2)}</span></div>}
           {estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>-{(estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0)).toFixed(2)}</span></div>}
           {(order?.paidAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Already paid</span><span>{order!.paidAmount.toFixed(2)}</span></div>}
           <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance after placing</span><span>{estimatedDue.toFixed(2)}</span></div>
