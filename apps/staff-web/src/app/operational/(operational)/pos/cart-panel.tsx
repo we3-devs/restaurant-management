@@ -114,19 +114,54 @@ function CompactCartSummary({
   order?: Order
   onViewFullCart?: () => void
 }) {
+  const { data: items } = useOrderItems(orderId)
   const menu = useMenu(order?.outletId ?? null).data
   const localCart = useLocalCartContext()
+  const addItemsBatch = useAddOrderItemsBatch(orderId)
+  const sendToKitchen = useSendOrderToKitchen(orderId)
+  const isOnline = useOnlineStatus()
+  const serverPendingItems = items?.data.filter((item) => item.status === "stock_reserved") ?? []
   const localTotal = localCart.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+  const unplacedQuantity = localCart.items.reduce((sum, item) => sum + item.quantity, 0)
+    + serverPendingItems.reduce((sum, item) => sum + item.quantity, 0)
+  const sendableServerItemIds = serverPendingItems.filter((item) => !item.isHeld).map((item) => item.id)
+
+  async function placeUnplacedItems() {
+    if (!isOnline) {
+      toast.error("You're offline — reconnect to place the order")
+      return
+    }
+    try {
+      const createdItems = localCart.items.length > 0
+        ? await addItemsBatch.mutateAsync({
+            items: localCart.items.map((item) => ({
+              foodId: item.foodId,
+              foodVariantId: item.foodVariantId ?? undefined,
+              quantity: item.quantity,
+              note: item.note || undefined,
+              packagingType: item.packagingType,
+            })),
+          })
+        : []
+      if (createdItems.length > 0) localCart.clear()
+      const ids = [...createdItems.map((item) => item.id), ...sendableServerItemIds]
+      if (ids.length > 0) await sendToKitchen.mutateAsync(ids)
+      toast.success(`Placed ${unplacedQuantity} item(s)`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to place order")
+    }
+  }
+
   const estimatedBalance = Math.max(0, (order?.dueAmount ?? 0) + localTotal)
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">Cart</h2>
-        <span className="text-xs text-muted-foreground">{localCart.items.reduce((sum, item) => sum + item.quantity, 0)} unplaced</span>
+        <span className="text-xs text-muted-foreground">{unplacedQuantity} unplaced</span>
       </div>
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-        {localCart.items.length === 0 ? (
+        {localCart.items.length === 0 && serverPendingItems.length === 0 ? (
           <p className="text-xs text-muted-foreground">No unplaced items.</p>
         ) : localCart.items.map((item) => {
           const variants = menu?.foodVariants.filter((variant) => variant.foodId === item.foodId) ?? []
@@ -146,6 +181,17 @@ function CompactCartSummary({
             />
           )
         })}
+        {serverPendingItems.map((item) => (
+          <CartItemRow
+            key={item.id}
+            orderId={orderId}
+            item={item}
+            foodName={menu?.foods.find((food) => food.id === item.foodId)?.name ?? `Food #${item.foodId}`}
+            variantName={menu?.foodVariants.find((variant) => variant.id === item.foodVariantId)?.name ?? null}
+            canCancelAfterServed={false}
+            compact
+          />
+        ))}
       </div>
       <div className="space-y-1 rounded-md border border-input bg-muted/20 p-2 text-xs">
         <p className="font-semibold">Payment summary (estimate)</p>
@@ -153,6 +199,13 @@ function CompactCartSummary({
         {localTotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{localTotal.toFixed(2)}</span></div>}
         <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance</span><span>{estimatedBalance.toFixed(2)}</span></div>
       </div>
+      <Button
+        size="sm"
+        disabled={unplacedQuantity === 0 || (localCart.items.length === 0 && sendableServerItemIds.length === 0) || addItemsBatch.isPending || sendToKitchen.isPending}
+        onClick={() => void placeUnplacedItems()}
+      >
+        {addItemsBatch.isPending || sendToKitchen.isPending ? "Placing…" : `Place order${unplacedQuantity > 0 ? ` (${unplacedQuantity})` : ""}`}
+      </Button>
       <Button size="sm" variant="outline" onClick={onViewFullCart}>View full cart</Button>
     </div>
   )
