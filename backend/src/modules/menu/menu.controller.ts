@@ -71,4 +71,18 @@ export class MenuController {
     const table = await this.diningTables.findByCode(tableCode);
     return this.menuService.getBootstrap(table.outletId, false);
   }
+
+  @Public()
+  @RequirePermissions()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('guest-version')
+  @ApiOperation({ summary: 'Check whether a guest menu changed for a table' })
+  async guestVersion(@Query('tableCode') tableCode: string) {
+    if (!tableCode || typeof tableCode !== 'string') {
+      throw new BadRequestException('tableCode is required');
+    }
+    await this.diningTables.findByCode(tableCode);
+    return this.menuService.getVersion();
+  }
 }

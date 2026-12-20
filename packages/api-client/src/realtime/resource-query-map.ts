@@ -38,7 +38,7 @@ export const RESOURCE_QUERY_MAP: Record<string, QueryKeyPrefix[]> = {
   unit_conversions: [queryKeys.units.all],
   ingredient_categories: [queryKeys.ingredientCategories.all],
   ingredients: [queryKeys.ingredients.all],
-  warehouse_ingredient_stocks: [queryKeys.warehouseIngredientStocks.all],
+  warehouse_ingredient_stocks: [queryKeys.warehouseIngredientStocks.all, queryKeys.menu.cacheAll],
   ingredient_stock_ins: [queryKeys.stockIns.all, queryKeys.warehouseIngredientStocks.all, queryKeys.inventoryTransactions.all],
   ingredient_stock_outs: [queryKeys.stockOuts.all, queryKeys.warehouseIngredientStocks.all, queryKeys.inventoryTransactions.all],
   ingredient_stock_transfers: [queryKeys.stockTransfers.all, queryKeys.warehouseIngredientStocks.all, queryKeys.inventoryTransactions.all],

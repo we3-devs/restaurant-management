@@ -13,6 +13,10 @@ export const publicQueryKeys = {
 }
 
 export const queryKeys = {
+  menu: {
+    cacheAll: ["menu", "cache"] as const,
+    cache: (outletId?: number | null) => ["menu", "cache", outletId] as const,
+  },
   users: {
     all: ["users"] as const,
     lists: () => [...queryKeys.users.all, "list"] as const,
