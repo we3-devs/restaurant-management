@@ -1,6 +1,7 @@
 import { openDB, type DBSchema } from "idb"
 import { useQuery } from "@tanstack/react-query"
 import { apiClient } from "../client"
+import { queryKeys } from "../query-keys"
 import type { Food } from "./use-foods"
 import type { FoodVariant } from "./use-food-variants"
 import type { FoodCategory } from "./use-food-categories"
