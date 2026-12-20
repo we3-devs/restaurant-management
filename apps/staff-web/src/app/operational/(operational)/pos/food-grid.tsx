@@ -85,6 +85,9 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
       variant.inventoryAvailable === false || variant.availableQuantity === 0,
     )
   }
+  function variantsForFood(food: Food) {
+    return menu?.foodVariants.filter((variant) => variant.foodId === food.id) ?? []
+  }
   const rows = useMemo(() => {
     const chunked: Food[][] = []
     for (let i = 0; i < items.length; i += columns) {
@@ -107,12 +110,12 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
       toast.error(foodOutOfStock(food) ? `${food.name} is out of stock` : `${food.name} has reached its available stock limit`, { duration: 2200 })
       return
     }
-    if (food.hasVariants) {
+    const variants = variantsForFood(food)
+    if (variants.length > 1) {
       setVariantFood(food)
       return
     }
-    const item = menu?.foodVariants.find((variant) => variant.foodId === food.id && variant.isDefault)
-      ?? menu?.foodVariants.find((variant) => variant.foodId === food.id)
+    const item = variants[0]
     if (!item) {
       toast.error(`${food.name} has no active food item`)
       return
@@ -129,8 +132,8 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
     localCart.addItem({
       foodId: food.id,
       foodName: food.name,
-      foodVariantId: null,
-      variantName: null,
+      foodVariantId: item.id,
+      variantName: item.name,
       unitPrice: item.price,
     })
     toast.success(`${food.name} added to cart`, { duration: 1200 })
@@ -229,10 +232,10 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
                         </p>
                       )}
                       <div className="mt-auto flex items-center justify-between pt-1">
-                        {food.hasVariants ? (
+                        {variantsForFood(food).length > 1 ? (
                           <span className="text-xs text-muted-foreground">Choose variant</span>
                         ) : (
-                          <span className="text-sm font-medium">{menu?.foodVariants.find((variant) => variant.foodId === food.id && variant.isDefault)?.price ?? menu?.foodVariants.find((variant) => variant.foodId === food.id)?.price ?? "—"}</span>
+                          <span className="text-sm font-medium">{variantsForFood(food)[0]?.price ?? "—"}</span>
                         )}
                         <div className="flex items-center gap-1">
           {!foodAvailable(food) && (
@@ -250,12 +253,12 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
                                 +
                               </button>
                             </div>
-                          ) : food.hasVariants ? (
+                          ) : variantsForFood(food).length > 1 ? (
                             <Badge variant="secondary" className="text-xs">variants</Badge>
                           ) : null}
                         </div>
                       </div>
-                      {food.hasVariants && foodQuantity(food) > 0 && (
+                      {variantsForFood(food).length > 1 && foodQuantity(food) > 0 && (
                         <button
                           type="button"
                           onClick={(event) => { event.stopPropagation(); setVariantFood(food) }}
@@ -276,7 +279,7 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
       {variantFood && (
         <VariantPickerDialog
           food={variantFood}
-          variants={menu?.foodVariants.filter((variant) => variant.foodId === variantFood.id) ?? []}
+          variants={variantsForFood(variantFood)}
           getQuantityInCart={(variantId) => cartQuantityForVariant(variantFood.id, variantId)}
           onPick={(variant) => {
             const alreadyInCart = cartQuantityForVariant(variantFood.id, variant.id)
