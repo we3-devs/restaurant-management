@@ -118,9 +118,11 @@ export default function PosPage() {
         </div>
       ) : (
         <LocalCartProvider orderId={activeOrderId}>
-          <div className="flex flex-1 flex-col gap-3 overflow-hidden">
-            <CategoryTabs categoryId={categoryId} onSelect={setCategoryId} />
-            <FoodGrid categoryId={categoryId} />
+          <div className="flex flex-1 flex-col gap-3 overflow-hidden xl:flex-row">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
+              <CategoryTabs categoryId={categoryId} onSelect={setCategoryId} />
+              <FoodGrid categoryId={categoryId} />
+            </div>
             <FloatingCart orderId={activeOrderId} />
           </div>
         </LocalCartProvider>

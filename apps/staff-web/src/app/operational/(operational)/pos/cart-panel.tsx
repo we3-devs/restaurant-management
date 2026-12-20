@@ -379,7 +379,7 @@ function EditableCart({
   }
 
   return (
-    <div className="flex w-full min-h-[75vh] flex-col gap-4">
+    <div className="flex w-full min-h-0 flex-col gap-4">
       {view === "cart" && (
       <div className="flex flex-col gap-3">
       <h2 className="text-sm font-semibold">Cart</h2>

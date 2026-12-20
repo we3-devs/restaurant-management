@@ -31,7 +31,7 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
           setOpen(true)
         }}
         aria-label="Open cart"
-        className="fixed right-6 bottom-6 z-30 size-16 rounded-full p-0 shadow-popover"
+        className="fixed right-6 bottom-6 z-30 size-16 rounded-full p-0 shadow-popover xl:hidden"
       >
         <ShoppingCartIcon className="size-6" />
         {isLoading ? (
@@ -45,6 +45,21 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
         )}
         <span className="sr-only">{itemCount} item(s) in cart</span>
       </Button>
+      <aside className="hidden min-h-0 w-[min(25vw,24rem)] min-w-80 flex-col overflow-hidden rounded-lg border bg-card p-3 xl:flex">
+        <div className="mb-2 flex items-center justify-between border-b pb-3">
+          <h2 className="text-sm font-semibold">Cart</h2>
+          <span className="text-xs text-muted-foreground">{itemCount} item{itemCount === 1 ? "" : "s"}</span>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <CartPanel
+            orderId={orderId}
+            basePath={basePath}
+            view={view}
+            onOpenPayment={() => setView("payment")}
+            onBackToCart={() => setView("cart")}
+          />
+        </div>
+      </aside>
       <Dialog
         open={open}
         onOpenChange={(nextOpen) => {
