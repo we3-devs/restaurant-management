@@ -43,7 +43,7 @@ export function printKitchenTicket(
   printWindow.document.write(`<!doctype html>
     <html><head><meta charset="utf-8"><title>Kitchen ticket ${escapeHtml(orderNumber)}</title>
     <style>
-      @page { margin: 6mm; }
+      @page { margin: 0 6mm 6mm; }
       body { font: 16px Arial, sans-serif; color: #000; }
       h1 { font-size: 20px; margin: 0 0 8px; }
       header { border-bottom: 2px dashed #000; margin-bottom: 10px; padding-bottom: 8px; }

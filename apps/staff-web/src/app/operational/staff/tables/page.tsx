@@ -36,11 +36,14 @@ export default function StaffTablesPage() {
 
   function handleStartSaleOpenChange(open: boolean) {
     startSale.onOpenChange(open)
-    if (!open && preselectedTableId !== undefined) {
+    if (!open && params.has("tableId")) {
+      // Dismissing the preselected-table dialog means the table deep link has
+      // been handled. Clear it even if resolution has just changed
+      // preselectedTableId while the dialog was closing.
       const nextParams = new URLSearchParams(params.toString())
       nextParams.delete("tableId")
       const query = nextParams.toString()
-      router.replace(query ? `${BASE_PATH}?${query}` : BASE_PATH)
+      router.replace(query ? `${BASE_PATH}?${query}` : BASE_PATH, { scroll: false })
     }
   }
 

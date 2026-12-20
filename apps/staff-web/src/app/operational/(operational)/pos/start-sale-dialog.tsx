@@ -65,7 +65,12 @@ export function StartSaleDialog({
   // (it mounts this component in response to the same preselectedTableId);
   // this only owns the form fields. Adjusts state during render (not an
   // effect) — same idiom as useStartSaleDialogState/CheckoutPanel.
-  const { data: sessions } = useTableSessions({ outletId, status: "active", limit: 100 })
+  // These lists are only needed for the general Start Sale form. A
+  // preselected-table dialog already knows the table and stays lightweight.
+  const { data: sessions } = useTableSessions(
+    { outletId, status: "active", limit: 100 },
+    { enabled: open && !preselectedTableId },
+  )
   const availableTables = tables.filter((table) => table.status === "available")
   const preselectedTable = tables.find((table) => table.id === preselectedTableId)
 
@@ -79,7 +84,7 @@ export function StartSaleDialog({
     setNewTableId(String(preselectedTableId))
     setGuestCount(preselectedTable?.capacity ?? 2)
   }
-  const { data: customers } = useCustomers({ limit: 100 })
+  const { data: customers } = useCustomers({ limit: 100 }, { enabled: open })
   const openTableSession = useOpenTableSession()
   const createOrder = useCreateOrder()
   const openTableSessionOverride = useOpenTableSession({ closedHoursOverride: true })
