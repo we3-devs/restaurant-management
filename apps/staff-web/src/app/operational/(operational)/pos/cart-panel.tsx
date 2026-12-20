@@ -409,6 +409,7 @@ function EditableCart({
                   key={item.localId}
                   item={item}
                   availableQuantity={selectedVariant?.availableQuantity ?? null}
+                  compact={compact}
                   quantityInCart={localCart.items
                     .filter((cartItem) => cartItem.foodId === item.foodId && cartItem.foodVariantId === item.foodVariantId)
                     .reduce((sum, cartItem) => sum + cartItem.quantity, 0)}
@@ -423,6 +424,7 @@ function EditableCart({
                 foodName={foodName(item.foodId)}
                 variantName={variantName(item.foodVariantId)}
                 canCancelAfterServed={canRecordPayment}
+                compact={compact}
               />
             ))}
           </div>
@@ -451,6 +453,7 @@ function EditableCart({
                     foodName={foodName(item.foodId)}
                     variantName={variantName(item.foodVariantId)}
                     canCancelAfterServed={canRecordPayment}
+                    compact={compact}
                   />
                 ))}
               </div>
@@ -467,6 +470,7 @@ function EditableCart({
                     item={item}
                     foodName={foodName(item.foodId)}
                     variantName={variantName(item.foodVariantId)}
+                    compact={compact}
                   />
                 ))}
               </div>
@@ -754,12 +758,14 @@ function CartItemRow({
   foodName,
   variantName,
   canCancelAfterServed,
+  compact,
 }: {
   orderId: number
   item: OrderItem
   foodName: string
   variantName: string | null
   canCancelAfterServed: boolean
+  compact: boolean
 }) {
   const updateItem = useUpdateOrderItem(orderId, item.id)
   const removeItem = useRemoveOrderItem(orderId)
@@ -795,13 +801,13 @@ function CartItemRow({
   const isServed = item.status === "served"
 
   return (
-    <div className="space-y-2 rounded-lg border border-input p-2.5">
+    <div className={`rounded-lg border border-input ${compact ? "space-y-1 p-1.5" : "space-y-2 p-2.5"}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5">
             <p className="text-sm font-medium">
               {foodName}
-              {variantName ? ` — ${variantName}` : ""}
+              {variantName && variantName !== foodName ? ` — ${variantName}` : ""}
             </p>
             {item.status === "stock_reserved" && item.isHeld ? (
               <Badge variant="outline" className="border-amber-500/50 text-xs text-amber-700 dark:text-amber-400">
@@ -901,7 +907,7 @@ function CartItemRow({
             onChange={(e) => setNote(e.target.value)}
             onBlur={handleNoteBlur}
             placeholder="Special instructions..."
-            className="text-xs"
+            className={compact ? "h-8 text-xs" : "text-xs"}
           />
         </>
       )}
@@ -938,12 +944,14 @@ function SentItemRow({
   foodName,
   variantName,
   canCancelAfterServed,
+  compact,
 }: {
   orderId: number
   item: OrderItem
   foodName: string
   variantName: string | null
   canCancelAfterServed: boolean
+  compact: boolean
 }) {
   const updateItem = useUpdateOrderItem(orderId, item.id)
   const removeItem = useRemoveOrderItem(orderId)
@@ -979,13 +987,13 @@ function SentItemRow({
   const isServed = item.status === "served"
 
   return (
-    <div className="space-y-2 rounded-lg border border-input p-2.5">
+    <div className={`rounded-lg border border-input ${compact ? "space-y-1 p-1.5" : "space-y-2 p-2.5"}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5">
             <p className="text-sm font-medium">
               {foodName}
-              {variantName ? ` — ${variantName}` : ""}
+              {variantName && variantName !== foodName ? ` — ${variantName}` : ""}
             </p>
             <Badge variant="secondary" className="text-xs">
               {ITEM_STATUS_LABELS[item.status] ?? item.status}
@@ -994,9 +1002,7 @@ function SentItemRow({
           <p className="text-xs text-muted-foreground">
             {item.unitPrice} each &middot; total {item.totalAmount}
           </p>
-          <p className="text-xs text-muted-foreground">
-            Ordered by {item.createdByName} &middot; ordered at {formatOrderedAt(item.createdAt)}
-          </p>
+          {!compact && <p className="text-xs text-muted-foreground">Ordered by {item.createdByName} &middot; ordered at {formatOrderedAt(item.createdAt)}</p>}
         </div>
         {(!isServed || canCancelAfterServed) && (
           <Button variant="ghost" size="icon-sm" onClick={() => setRemoveConfirmOpen(true)} aria-label="Remove item">
@@ -1028,7 +1034,7 @@ function SentItemRow({
             onChange={(e) => setNote(e.target.value)}
             onBlur={handleNoteBlur}
             placeholder="Special instructions..."
-            className="text-xs"
+            className={compact ? "h-8 text-xs" : "text-xs"}
           />
         </>
       )}
@@ -1060,17 +1066,19 @@ function ReadOnlySentItemRow({
   item,
   foodName,
   variantName,
+  compact,
 }: {
   item: OrderItem
   foodName: string
   variantName: string | null
+  compact: boolean
 }) {
   return (
-    <div className="space-y-1 rounded-lg border border-input p-2.5">
+    <div className={`rounded-lg border border-input ${compact ? "space-y-0.5 p-1.5" : "space-y-1 p-2.5"}`}>
       <div className="flex items-center gap-1.5">
         <p className="text-sm font-medium">
           {foodName}
-          {variantName ? ` — ${variantName}` : ""}
+          {variantName && variantName !== foodName ? ` — ${variantName}` : ""}
         </p>
         <Badge variant="secondary" className="text-xs">
           {ITEM_STATUS_LABELS[item.status] ?? item.status}
@@ -1080,9 +1088,7 @@ function ReadOnlySentItemRow({
         Qty {item.quantity} &middot; {item.unitPrice} each
         {item.note ? ` · ${item.note}` : ""}
       </p>
-      <p className="text-xs text-muted-foreground">
-        Ordered by {item.createdByName} &middot; ordered at {formatOrderedAt(item.createdAt)}
-      </p>
+      {!compact && <p className="text-xs text-muted-foreground">Ordered by {item.createdByName} &middot; ordered at {formatOrderedAt(item.createdAt)}</p>}
     </div>
   )
 }
@@ -1092,21 +1098,23 @@ function LocalCartItemRow({
   item,
   availableQuantity,
   quantityInCart,
+  compact,
 }: {
   item: LocalCartItem
   availableQuantity: number | null
   quantityInCart: number
+  compact: boolean
 }) {
   const localCart = useLocalCartContext()
 
   return (
-    <div className="space-y-2 rounded-lg border border-dashed border-input p-2.5">
+    <div className={`rounded-lg border border-dashed border-input ${compact ? "space-y-1 p-1.5" : "space-y-2 p-2.5"}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5">
             <p className="text-sm font-medium">
               {item.foodName}
-              {item.variantName ? ` — ${item.variantName}` : ""}
+              {item.variantName && item.variantName !== item.foodName ? ` — ${item.variantName}` : ""}
             </p>
             <Badge variant="outline" className="text-xs">
               Not sent

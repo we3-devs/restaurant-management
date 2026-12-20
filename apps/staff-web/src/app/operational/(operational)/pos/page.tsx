@@ -12,7 +12,6 @@ import { useDiningTables } from "@rms/api-client/hooks/use-dining-tables"
 import { useOrderDeepLink } from "@/features/waiter/use-order-deep-link"
 import { useStartSaleDialogState } from "@/features/waiter/use-start-sale-dialog"
 import { FloorBoard } from "../floor/floor-board"
-import { CategoryTabs } from "./category-tabs"
 import { FloatingCart } from "./floating-cart"
 import { FoodGrid } from "./food-grid"
 import { LocalCartProvider } from "./local-cart-context"
@@ -120,8 +119,7 @@ export default function PosPage() {
         <LocalCartProvider orderId={activeOrderId}>
           <div className="flex flex-1 flex-col gap-3 overflow-hidden xl:flex-row">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
-              <CategoryTabs categoryId={categoryId} onSelect={setCategoryId} />
-              <FoodGrid categoryId={categoryId} />
+              <FoodGrid categoryId={categoryId} onCategoryChange={setCategoryId} />
             </div>
             <FloatingCart orderId={activeOrderId} />
           </div>

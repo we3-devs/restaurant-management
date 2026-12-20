@@ -8,6 +8,7 @@ import { SearchIcon, UtensilsIcon } from "lucide-react"
 import { Badge } from "@rms/ui/badge"
 import { Card, CardContent } from "@rms/ui/card"
 import { Input } from "@rms/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rms/ui/select"
 import { CardGridSkeleton } from "@rms/ui/skeletons"
 import { useMenu } from "@rms/api-client/hooks/use-menu"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
@@ -33,7 +34,7 @@ function useColumnCount() {
   return columns
 }
 
-export function FoodGrid({ categoryId }: { categoryId: number | null }) {
+export function FoodGrid({ categoryId, onCategoryChange }: { categoryId: number | null; onCategoryChange: (categoryId: number | null) => void }) {
   const [search, setSearch] = useState("")
   const [variantFood, setVariantFood] = useState<Food | null>(null)
   const { outletId } = useActiveOutlet()
@@ -133,7 +134,7 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
       foodId: food.id,
       foodName: food.name,
       foodVariantId: item.id,
-      variantName: item.name,
+      variantName: item.name === food.name ? null : item.name,
       unitPrice: item.price,
     })
     toast.success(`${food.name} added to cart`, { duration: 1200 })
@@ -187,14 +188,27 @@ export function FoodGrid({ categoryId }: { categoryId: number | null }) {
 
   return (
     <div className="flex flex-1 flex-col gap-3 overflow-hidden">
-      <div className="relative">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search food..."
-          className="pl-8"
-        />
+      <div className="flex shrink-0 items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search food..."
+            className="h-9 pl-8"
+          />
+        </div>
+        <Select value={categoryId === null ? "all" : String(categoryId)} onValueChange={(value) => onCategoryChange(value && value !== "all" ? Number(value) : null)}>
+          <SelectTrigger className="h-9 w-44 shrink-0">
+            <SelectValue placeholder="All categories" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All categories</SelectItem>
+            {menu?.categories.map((category) => (
+              <SelectItem key={category.id} value={String(category.id)}>{category.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {isLoading ? (
