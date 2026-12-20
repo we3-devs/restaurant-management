@@ -45,7 +45,7 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
         )}
         <span className="sr-only">{itemCount} item(s) in cart</span>
       </Button>
-      <aside className="hidden min-h-0 w-[min(25vw,24rem)] min-w-80 flex-col overflow-hidden rounded-lg border bg-card p-3 xl:flex">
+      <aside className="hidden h-full max-h-full min-h-0 w-[min(25vw,24rem)] min-w-80 flex-col overflow-hidden rounded-lg border bg-card p-3 xl:flex">
         <div className="mb-2 flex items-center justify-between border-b pb-3">
           <h2 className="text-sm font-semibold">Cart</h2>
           <span className="text-xs text-muted-foreground">{itemCount} item{itemCount === 1 ? "" : "s"}</span>
