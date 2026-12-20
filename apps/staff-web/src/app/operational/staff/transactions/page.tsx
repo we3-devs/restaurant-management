@@ -56,7 +56,10 @@ export default function StaffTransactionsPage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
       <div className="shrink-0">
-        <h1 className="text-xl font-bold">Transactions</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-bold">Transactions</h1>
+          {data && data.openingBalance == null && <Button size="sm" onClick={() => window.dispatchEvent(new Event("open-opening-balance"))}>Set opening balance</Button>}
+        </div>
         <p className="mt-1 text-sm text-muted-foreground">Each payment and refund is separate. Business day rolls over at 1:00 AM.</p>
       </div>
 
@@ -102,7 +105,7 @@ export default function StaffTransactionsPage() {
             </TableHeader>
             <TableBody>
               {data.data.map((transaction) => (
-                <TableRow key={transaction.id} className="text-base">
+                <TableRow key={transaction.id} className="text-sm">
                   <TableCell>{new Date(transaction.paidAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</TableCell>
                   <TableCell className="font-medium">{transaction.paymentNumber}</TableCell>
                   <TableCell>{transaction.orderNumber}</TableCell>

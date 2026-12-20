@@ -21,6 +21,12 @@ export function OpeningBalanceGate({ required }: { required: boolean }) {
     setDismissed(false)
   }, [outletId, balance.data?.businessDate])
 
+  useEffect(() => {
+    const reopen = () => setDismissed(false)
+    window.addEventListener("open-opening-balance", reopen)
+    return () => window.removeEventListener("open-opening-balance", reopen)
+  }, [])
+
   async function handleSave() {
     const value = Number(amount)
     if (!Number.isFinite(value) || value < 0) return
