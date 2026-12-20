@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
+import { CheckIcon, ChevronsUpDownIcon } from "lucide-react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
@@ -18,18 +19,22 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { useCreateFoodVariant } from "@/hooks/use-food-variants"
 import {
   useVariantList,
   type VariantListValue,
 } from "@/hooks/use-variant-lists"
-import { useFoods } from "@/hooks/use-foods"
+import { useAllFoods } from "@/hooks/use-foods"
 import { useIngredients } from "@/hooks/use-ingredients"
 import { createFoodVariantSchema, type CreateFoodVariantInput } from "@/lib/validators/food-variants"
 
 export function CreateFoodVariantDialog() {
   const [open, setOpen] = useState(false)
-  const { data: foods, isLoading: foodsLoading } = useFoods({ limit: 100 })
+  const [foodPickerOpen, setFoodPickerOpen] = useState(false)
+  const [foodSearch, setFoodSearch] = useState("")
+  const { data: foods, isLoading: foodsLoading } = useAllFoods()
   const { data: ingredients } = useIngredients({ limit: 500 })
   const createFoodVariant = useCreateFoodVariant()
 
@@ -43,6 +48,10 @@ export function CreateFoodVariantDialog() {
   const { data: variants, isLoading: variantsLoading } = useVariantList("variants")
   const { data: subVariants, isLoading: subVariantsLoading } = useVariantList("sub-variants")
   const active = (rows?: VariantListValue[]) => (rows ?? []).filter((r) => r.isActive)
+  const filteredFoods = useMemo(() => {
+    const search = foodSearch.trim().toLocaleLowerCase()
+    return (foods ?? []).filter((food) => food.name.toLocaleLowerCase().includes(search))
+  }, [foodSearch, foods])
 
   async function onSubmit(values: CreateFoodVariantInput) {
     try {
@@ -70,21 +79,39 @@ export function CreateFoodVariantDialog() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Food</FormLabel>
-                  <Select
-                    value={field.value ? String(field.value) : ""}
-                    onValueChange={(value) => field.onChange(Number(value))}
-                  >
-                    <SelectTrigger className="w-full" disabled={foodsLoading}>
-                      <SelectValue placeholder={foodsLoading ? "Loading…" : "Select a food"} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {foods?.data.map((food) => (
-                        <SelectItem key={food.id} value={String(food.id)}>
-                          {food.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Popover open={foodPickerOpen} onOpenChange={setFoodPickerOpen}>
+                    <PopoverTrigger
+                      render={
+                        <Button variant="outline" role="combobox" aria-expanded={foodPickerOpen} className="w-full justify-between" disabled={foodsLoading}>
+                          {foodsLoading
+                            ? "Loading foods…"
+                            : foods?.find((food) => food.id === field.value)?.name ?? "Select a food"}
+                          <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
+                        </Button>
+                      }
+                    />
+                    <PopoverContent className="w-72 p-0" align="start">
+                      <CommandInput value={foodSearch} onChange={(event) => setFoodSearch(event.target.value)} placeholder="Search foods…" />
+                      <CommandList>
+                        {filteredFoods.length === 0 ? (
+                          <CommandEmpty>{foodsLoading ? "Loading foods…" : "No food found."}</CommandEmpty>
+                        ) : filteredFoods.map((food) => (
+                          <CommandItem
+                            key={food.id}
+                            active={food.id === field.value}
+                            onClick={() => {
+                              field.onChange(food.id)
+                              setFoodPickerOpen(false)
+                              setFoodSearch("")
+                            }}
+                          >
+                            <CheckIcon className={`size-4 ${food.id === field.value ? "opacity-100" : "opacity-0"}`} />
+                            {food.name}
+                          </CommandItem>
+                        ))}
+                      </CommandList>
+                    </PopoverContent>
+                  </Popover>
                   <FormMessage />
                 </FormItem>
               )}

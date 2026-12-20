@@ -63,6 +63,23 @@ export function useFoods(params: ListFoodsParams = {}, options: { enabled?: bool
   })
 }
 
+/** Loads every food row for selectors that need a complete searchable list. */
+export function useAllFoods() {
+  return useQuery({
+    queryKey: [...queryKeys.foods.all, "all"],
+    queryFn: async () => {
+      const limit = 500
+      const firstPage = await apiClient<PaginatedResponse<Food>>(`/foods${toQueryString({ page: 1, limit })}`)
+      const rows = [...firstPage.data]
+      for (let page = 2; page <= firstPage.meta.totalPages; page += 1) {
+        const result = await apiClient<PaginatedResponse<Food>>(`/foods${toQueryString({ page, limit })}`)
+        rows.push(...result.data)
+      }
+      return rows
+    },
+  })
+}
+
 export function useFood(id: number) {
   return useQuery({
     queryKey: queryKeys.foods.detail(id),
