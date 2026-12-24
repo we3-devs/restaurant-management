@@ -1,16 +1,15 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   CheckCircle2Icon,
-  CircleDollarSignIcon,
+  ChevronDownIcon,
   FlameIcon,
   MinusIcon,
   PauseIcon,
   PlayIcon,
   PlusIcon,
-  ReceiptIcon,
   XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -29,23 +28,23 @@ import {
 } from "@rms/ui/alert-dialog"
 import { Badge } from "@rms/ui/badge"
 import { BillReceiptDialog } from "@rms/ui/bill-receipt-dialog"
-import { BillSummary } from "@rms/ui/bill-summary"
 import { Button } from "@rms/ui/button"
 import { Checkbox } from "@rms/ui/checkbox"
+import { CommandEmpty, CommandInput, CommandItem, CommandList } from "@rms/ui/command"
 import { Input } from "@rms/ui/input"
 import { Label } from "@rms/ui/label"
 import { OrderDiscountForm } from "@rms/ui/order-discount-form"
 import { PaymentMethodPicker } from "@rms/ui/payment-method-picker"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rms/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@rms/ui/popover"
 import { Separator } from "@rms/ui/separator"
 import { ListSkeleton } from "@rms/ui/skeletons"
 import { useCustomerCreditAccount } from "@rms/api-client/hooks/use-customer-credit"
-import { useCustomers } from "@rms/api-client/hooks/use-customers"
+import { useCustomer, useCustomers } from "@rms/api-client/hooks/use-customers"
 import { useMenu } from "@rms/api-client/hooks/use-menu"
 import { useOnlineStatus } from "@rms/api-client/offline/online-status"
 import { useOperatingHours } from "@rms/api-client/hooks/use-operating-hours"
 import { ClosedHoursOverrideButton } from "@/components/closed-hours-override-button"
-import { useCreateOrderPayment, useOrderPayments } from "@rms/api-client/hooks/use-order-payments"
+import { useCreateOrderPayment, useOrderPayments, type OrderPayment } from "@rms/api-client/hooks/use-order-payments"
 import {
   useAddOrderItemsBatch,
   useFireHeldItems,
@@ -73,6 +72,8 @@ const ITEM_STATUS_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
 }
 
+const formatRs = (amount: number) => `Rs ${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(amount)}`
+
 export type CartPanelView = "cart" | "payment"
 
 export function CartPanel({
@@ -81,36 +82,37 @@ export function CartPanel({
   view,
   compact = false,
   onViewFullCart,
+  initialCustomerId,
+  onSaleCompleted,
   printKitchenTicket,
   onPrintKitchenTicketChange,
   onOpenPayment,
-  onBackToCart,
 }: {
   orderId: number
   basePath?: string
   view: CartPanelView
   compact?: boolean
   onViewFullCart?: () => void
+  initialCustomerId?: number
+  onSaleCompleted?: () => void
   printKitchenTicket: boolean
   onPrintKitchenTicketChange: (checked: boolean) => void
   onOpenPayment: () => void
-  onBackToCart: () => void
 }) {
   // The tables board is its own top-level staff-shell page (see
   // staff/nav-items.ts), not nested under basePath.
   const tablesPath = basePath.startsWith("/operational/staff") ? "/operational/staff/tables" : "/operational/floor"
   const { data: order } = useOrder(orderId)
 
-  // Nothing left to do once the sale is closed out — items can no longer be
-  // edited and payment is done, so collapse to a read-only summary instead
-  // of the full editable cart.
+  // Return to the tables as soon as the sale is closed out; the completed
+  // order has no intermediate summary screen.
   if (order?.status === "completed") {
-    return <CompletedSaleSummary order={order} tablesPath={tablesPath} />
+    return <CompletedSaleSummary tablesPath={tablesPath} />
   }
 
   if (compact) return <CompactCartSummary orderId={orderId} order={order} onViewFullCart={onViewFullCart} printKitchenTicket={printKitchenTicket} onPrintKitchenTicketChange={onPrintKitchenTicketChange} />
 
-  return <EditableCart orderId={orderId} view={view} compact={false} printKitchenTicket={printKitchenTicket} onPrintKitchenTicketChange={onPrintKitchenTicketChange} onOpenPayment={onOpenPayment} onBackToCart={onBackToCart} />
+  return <EditableCart orderId={orderId} view={view} compact={false} initialCustomerId={initialCustomerId} onSaleCompleted={onSaleCompleted} printKitchenTicket={printKitchenTicket} onPrintKitchenTicketChange={onPrintKitchenTicketChange} onOpenPayment={onOpenPayment} />
 }
 
 function CompactCartSummary({
@@ -221,9 +223,9 @@ function CompactCartSummary({
       </div>
       <div className="space-y-1 rounded-md border border-input bg-muted/20 p-2 text-xs">
         <p className="font-semibold">Payment summary (estimate)</p>
-        <div className="flex justify-between"><span className="text-muted-foreground">Subtotal before adding items</span><span>{(order?.subtotal ?? 0).toFixed(2)}</span></div>
-        {localTotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{localTotal.toFixed(2)}</span></div>}
-        <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance</span><span>{estimatedBalance.toFixed(2)}</span></div>
+        <div className="flex justify-between"><span className="text-muted-foreground">Subtotal before adding items</span><span>{formatRs(order?.subtotal ?? 0)}</span></div>
+        {localTotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{formatRs(localTotal)}</span></div>}
+        <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance</span><span>{formatRs(estimatedBalance)}</span></div>
       </div>
       {localCart.items.length > 0 || sendableServerItemIds.length > 0 ? (
         <label className="flex items-center gap-2 text-xs">
@@ -244,55 +246,37 @@ function CompactCartSummary({
 }
 
 function CompletedSaleSummary({
-  order,
   tablesPath,
 }: {
-  order: Order
   tablesPath: string
 }) {
   const router = useRouter()
 
-  // The order-taking screens behind this one (table pick, food grid, cart)
-  // are no longer valid once the sale is closed out — pressing browser Back
-  // must not resurrect them. Push a throwaway history entry the moment this
-  // view mounts, then on the resulting Back press (popstate), replace
-  // straight to the tables board instead of letting the browser pop back
-  // to whatever was there before.
   useEffect(() => {
-    window.history.pushState(null, "", window.location.href)
-    function handlePopState() {
-      router.replace(tablesPath)
-    }
-    window.addEventListener("popstate", handlePopState)
-    return () => window.removeEventListener("popstate", handlePopState)
+    router.replace(tablesPath)
   }, [router, tablesPath])
 
-  return (
-    <div className="flex w-full flex-col gap-3">
-      <h3 className="text-xs font-semibold text-muted-foreground uppercase">Payment info</h3>
-      <BillSummary order={order} />
-      <BillReceiptDialog orderId={order.id} />
-      <Button onClick={() => router.replace(tablesPath)}>Go to tables</Button>
-    </div>
-  )
+  return null
 }
 
 function EditableCart({
   orderId,
   view,
   compact,
+  initialCustomerId,
+  onSaleCompleted,
   printKitchenTicket,
   onPrintKitchenTicketChange,
   onOpenPayment,
-  onBackToCart,
 }: {
   orderId: number
   view: CartPanelView
   compact: boolean
+  initialCustomerId?: number
+  onSaleCompleted?: () => void
   printKitchenTicket: boolean
   onPrintKitchenTicketChange: (checked: boolean) => void
   onOpenPayment: () => void
-  onBackToCart: () => void
 }) {
   const { data: items, isLoading } = useOrderItems(orderId, { poll: false })
   const { data: order } = useOrder(orderId)
@@ -309,7 +293,9 @@ function EditableCart({
   const createPaymentOverride = useCreateOrderPayment(orderId, { closedHoursOverride: true })
   const updateStatus = useUpdateOrderStatus(orderId)
   const updateStatusOverride = useUpdateOrderStatus(orderId, { closedHoursOverride: true })
-  const { data: customers, isLoading: customersLoading } = useCustomers({ limit: 50 })
+  const [paymentCustomerSearch, setPaymentCustomerSearch] = useState("")
+  const [paymentCustomerPickerOpen, setPaymentCustomerPickerOpen] = useState(false)
+  const { data: customers, isLoading: customersLoading } = useCustomers({ search: paymentCustomerSearch || undefined, limit: 50 })
   const user = useCurrentUser()
   // Waiters take orders but don't collect payment — that's the cashier's
   // job at the table (see floor/table-actions-dialog for the same split).
@@ -318,6 +304,7 @@ function EditableCart({
   // so a cashier-equivalent position with a different slug would otherwise
   // be denied the Pay UI despite holding the permission.
   const canRecordPayment = user.permissions.includes("order-payments.manage")
+  const canRefundPayments = user.permissions.includes("order-payments.refund")
   // Matches the backend gate in OrderItemsController#update — once an item
   // is out of stock_reserved (sent to the kitchen) editing its
   // quantity/note/packaging is cashier/admin-only; a waiter's view of it is
@@ -358,10 +345,26 @@ function EditableCart({
   const [paymentMethod, setPaymentMethod] = useState<(typeof ORDER_PAYMENT_METHODS)[number]>("cash")
   // Raw text, not a number: starts empty and is never auto-filled from the
   // due amount — mirrors CheckoutPanel's own pattern.
-  const [paymentAmount, setPaymentAmount] = useState("")
+  const [paymentAmount, setPaymentAmount] = useState(() => displayedDueAmount > 0 ? String(displayedDueAmount) : "")
+  const paymentAmountTouchedRef = useRef(false)
   const parsedPaymentAmount = Number(paymentAmount)
   const isValidPaymentAmount = paymentAmount.trim() !== "" && Number.isFinite(parsedPaymentAmount) && parsedPaymentAmount > 0
-  const [paymentCustomerId, setPaymentCustomerId] = useState<number | undefined>(undefined)
+  const cashChangeDue = paymentMethod === "cash" && isValidPaymentAmount
+    ? Math.max(0, Math.round((parsedPaymentAmount - displayedDueAmount) * 100) / 100)
+    : 0
+  const recordedPaymentAmount = isValidPaymentAmount
+    ? paymentMethod === "cash" ? Math.min(parsedPaymentAmount, displayedDueAmount) : parsedPaymentAmount
+    : 0
+  const [paymentCustomerId, setPaymentCustomerId] = useState<number | undefined>(initialCustomerId)
+  const { data: selectedCustomer } = useCustomer(paymentCustomerId ?? 0)
+  const paymentSubmissionRef = useRef(false)
+  const paymentIdempotencyKeysRef = useRef(new Map<string, string>())
+  const completeSubmissionRef = useRef(false)
+  useEffect(() => {
+    if (view === "payment" && !paymentAmountTouchedRef.current && displayedDueAmount > 0) {
+      setPaymentAmount(String(displayedDueAmount))
+    }
+  }, [displayedDueAmount, view])
   // Shown to the cashier while charging to a tab, so they can see the
   // customer's remaining headroom before it gets rejected server-side.
   const { data: creditAccount } = useCustomerCreditAccount(paymentCustomerId ?? 0)
@@ -370,8 +373,8 @@ function EditableCart({
       ? Math.round((creditAccount.creditLimit - creditAccount.outstandingBalance) * 100) / 100
       : null
 
-  async function handleAddPayment() {
-    if (!isValidPaymentAmount) return
+  async function handleAddPayment(allowClosedHours = false) {
+    if (paymentSubmissionRef.current || !isValidPaymentAmount || displayedDueAmount <= 0) return
     if (!isOnline) {
       toast.error("You're offline — reconnect to record a payment")
       return
@@ -380,19 +383,47 @@ function EditableCart({
       toast.error("Select a customer to charge this to their tab")
       return
     }
+    const payloadKey = JSON.stringify([paymentMethod, parsedPaymentAmount, paymentCustomerId ?? null])
+    const idempotencyKey = paymentIdempotencyKeysRef.current.get(payloadKey) ?? crypto.randomUUID()
+    paymentIdempotencyKeysRef.current.set(payloadKey, idempotencyKey)
+    paymentSubmissionRef.current = true
+    paymentAmountTouchedRef.current = true
     try {
-      await createPayment.mutateAsync({
+      const input = {
         type: "payment",
         method: paymentMethod,
-        amount: parsedPaymentAmount,
+        amount: recordedPaymentAmount,
         // Required for credit (the tab being charged); optional attribution
         // for every other method.
         customerId: paymentCustomerId,
-      })
-      setPaymentAmount("")
+        idempotencyKey,
+      } as const
+      if (allowClosedHours) await createPaymentOverride.mutateAsync(input)
+      else await createPayment.mutateAsync(input)
+      paymentIdempotencyKeysRef.current.delete(payloadKey)
+      paymentAmountTouchedRef.current = false
+      const nextDue = Math.max(0, Math.round((displayedDueAmount - recordedPaymentAmount) * 100) / 100)
+      setPaymentAmount(nextDue > 0 ? String(nextDue) : "")
       toast.success("Payment recorded")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to record payment")
+    } finally {
+      paymentSubmissionRef.current = false
+    }
+  }
+
+  async function handleUndoPayment(payment: OrderPayment) {
+    try {
+      await createPayment.mutateAsync({
+        type: "refund",
+        method: payment.method as (typeof ORDER_PAYMENT_METHODS)[number],
+        amount: payment.amount,
+        note: `Undo payment ${payment.paymentNumber}`,
+        idempotencyKey: `undo-payment-${payment.id}`,
+      })
+      toast.success("Payment reversed")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to reverse payment")
     }
   }
 
@@ -410,6 +441,13 @@ function EditableCart({
   const unservedItemCount = (items?.data ?? []).filter(
     (item) => item.status !== "served" && item.status !== "cancelled",
   ).length
+  const itemsToVoid = (items?.data ?? []).filter((item) => item.status !== "served" && item.status !== "cancelled")
+  const voidedItemsSubtotal = itemsToVoid.reduce((sum, item) => sum + item.totalAmount, 0)
+  const subtotalAfterVoid = Math.max(0, (order?.subtotal ?? 0) - voidedItemsSubtotal)
+  const discountAfterVoid = order?.discountType === "percentage"
+    ? Math.round((subtotalAfterVoid * (order.discountValue ?? 0)) / 100 * 100) / 100
+    : Math.min(order?.discountValue ?? 0, subtotalAfterVoid)
+  const totalAfterVoid = Math.max(0, Math.round((subtotalAfterVoid - discountAfterVoid - (order?.loyaltyDiscountAmount ?? 0)) * 100) / 100)
   const serverPendingCount = serverPendingItems.filter((item) => !item.isHeld).length
   const heldCount = serverPendingItems.filter((item) => item.isHeld).length
   const pendingCount = serverPendingCount + localCart.items.length
@@ -503,49 +541,53 @@ function EditableCart({
     toast.success(`Fired ${heldCount} held item(s) to the kitchen`)
   }
 
-  async function handleCompleteSale() {
-    if (!order) return
+  async function handleCompleteSale(allowClosedHours = false) {
+    if (!order || completeSubmissionRef.current) return
     if (!isOnline) {
       toast.error("You're offline — reconnect to complete the sale")
       return
     }
+    completeSubmissionRef.current = true
     try {
       // autoServe: a no-op once everything's served, so "Complete sale" just
       // works instead of stalling on "N items not yet served". Unlike force
       // (below) nothing leaves the bill — unserved items are marked served,
       // so the sale still charges and consumes stock for them normally.
       // Mirrors CheckoutPanel#handleCompleteSale.
-      await updateStatus.mutateAsync({ status: "completed", autoServe: true })
+      const input = { status: "completed", autoServe: true } as const
+      if (allowClosedHours) await updateStatusOverride.mutateAsync(input)
+      else await updateStatus.mutateAsync(input)
+      onSaleCompleted?.()
       // Stay put instead of bouncing to the receipt page — the bill can be
       // printed from the button above whenever it's needed, before or after
       // completion — mirrors CheckoutPanel's own behavior.
       toast.success(order.subtotal === 0 ? "Table closed — no sale" : "Sale complete")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to complete sale")
+    } finally {
+      completeSubmissionRef.current = false
     }
   }
 
-  async function handleCompleteSaleOverride() {
-    if (!order) return
-    await updateStatusOverride.mutateAsync({ status: "completed", autoServe: true })
-    toast.success(order.subtotal === 0 ? "Table closed — no sale" : "Sale complete")
-  }
-
   async function handleForceCompleteSale() {
-    if (!order) return
+    if (!order || completeSubmissionRef.current) return
     if (!isOnline) {
       toast.error("You're offline — reconnect to complete the sale")
       return
     }
+    completeSubmissionRef.current = true
     try {
       await updateStatus.mutateAsync({
         status: "completed",
         force: true,
         note: "Force-completed without full service",
       })
+      onSaleCompleted?.()
       toast.success("Sale complete — unserved items voided")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to complete sale")
+    } finally {
+      completeSubmissionRef.current = false
     }
   }
 
@@ -645,11 +687,11 @@ function EditableCart({
       </div>
       <div className="space-y-1 rounded-lg border border-input bg-muted/20 p-3 text-sm" aria-label="Estimated payment summary before placing order">
         <p className="mb-2 font-semibold">Payment summary (estimate)</p>
-        <div className="flex justify-between"><span className="text-muted-foreground">Subtotal before adding these items</span><span>{(order?.subtotal ?? 0).toFixed(2)}</span></div>
-        {unsentSubtotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{unsentSubtotal.toFixed(2)}</span></div>}
-        {estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>-{(estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0)).toFixed(2)}</span></div>}
-        {(order?.paidAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Already paid</span><span>{order!.paidAmount.toFixed(2)}</span></div>}
-        <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance after placing</span><span>{estimatedDue.toFixed(2)}</span></div>
+        <div className="flex justify-between"><span className="text-muted-foreground">Subtotal before adding these items</span><span>{formatRs(order?.subtotal ?? 0)}</span></div>
+        {unsentSubtotal > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Items being added</span><span>{formatRs(unsentSubtotal)}</span></div>}
+        {estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>-{formatRs(estimatedDiscount + (order?.loyaltyDiscountAmount ?? 0))}</span></div>}
+        {(order?.paidAmount ?? 0) > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Already paid</span><span>{formatRs(order!.paidAmount)}</span></div>}
+        <div className="flex justify-between border-t pt-1 font-semibold"><span>Estimated balance after placing</span><span>{formatRs(estimatedDue)}</span></div>
       </div>
       {heldCount > 0 && (
         <>
@@ -689,7 +731,7 @@ function EditableCart({
           {localCart.items.length > 0
             ? "Place order before paying"
             : displayedDueAmount > 0
-              ? `Pay ${displayedDueAmount}`
+              ? `Pay ${formatRs(displayedDueAmount)}`
               : "Payment details"}
         </Button>
       )}
@@ -698,110 +740,157 @@ function EditableCart({
 
       {view === "payment" && order && canRecordPayment && (
         <>
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold">Payment</h2>
-            </div>
-            <Button variant="outline" onClick={onBackToCart}>Back to order</Button>
+          <div className="flex items-center justify-between gap-3 pr-12">
+            <h2 className="text-base font-semibold">Payment</h2>
+            <BillReceiptDialog orderId={orderId} />
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-2.5 rounded-lg border border-dashed border-input p-3">
-          <div className="flex items-center gap-1.5">
-            <CircleDollarSignIcon className="size-4 text-primary" />
-            <h3 className="text-sm font-medium">Record payment</h3>
-          </div>
-          <OrderDiscountForm orderId={orderId} />
+          <div
+            className="grid min-h-[72vh] items-stretch gap-4 md:grid-cols-2"
+            onKeyDownCapture={(event) => {
+              if (!/^[1-4]$/.test(event.key)) return
+              const target = event.target
+              if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)) return
+              setPaymentMethod(ORDER_PAYMENT_METHODS[Number(event.key) - 1])
+            }}
+          >
+          <div className="flex h-full flex-col gap-3 rounded-lg border border-input bg-card/40 p-3">
           <PaymentMethodPicker
             value={paymentMethod}
             onChange={(method) => {
               setPaymentMethod(method)
-              if (method === "credit") setPaymentCustomerId(order.customerId ?? undefined)
+              if (method === "credit") setPaymentCustomerId(initialCustomerId ?? order.customerId ?? undefined)
             }}
           />
-          <div className="space-y-1">
-            <Label htmlFor="payment-amount">Amount</Label>
-            <Input
-              id="payment-amount"
-              type="text"
-              inputMode="decimal"
-              placeholder="Enter amount"
-              value={paymentAmount}
-              onChange={(e) => {
-                const next = e.target.value
-                if (/^\d*\.?\d*$/.test(next)) setPaymentAmount(next)
-              }}
-            />
-          </div>
-          {/* Shown for every payment method now, not just credit — required
-              when charging a tab, optional attribution otherwise (e.g. so a
-              cash/card payment's receipt/history shows who paid). */}
-          <div className="space-y-1">
-            <Label htmlFor="payment-customer">{paymentMethod === "credit" ? "Charge to" : "Customer (optional)"}</Label>
-            <Select
-              value={paymentCustomerId ? String(paymentCustomerId) : "none"}
-              onValueChange={(value) => setPaymentCustomerId(value && value !== "none" ? Number(value) : undefined)}
-            >
-              <SelectTrigger id="payment-customer" className="w-full" disabled={customersLoading}>
-                <SelectValue
-                  placeholder={
-                    customersLoading ? "Loading…" : paymentMethod === "credit" ? "Select a customer's tab" : "No customer"
-                  }
+          <div className="space-y-3 rounded-lg border border-input bg-muted/15 p-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="payment-amount">{paymentMethod === "cash" ? "Cash received" : "Amount to record"}</Label>
+                <span className="text-xs font-medium text-muted-foreground">
+                  {displayedDueAmount > 0 ? `Due ${formatRs(displayedDueAmount)}` : "Settled"}
+                </span>
+              </div>
+              <div className="relative">
+                <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-medium text-muted-foreground">Rs</span>
+                <Input
+                  id="payment-amount"
+                  className="h-11 pl-10 text-base font-semibold tabular-nums"
+                  type="text"
+                  inputMode="decimal"
+                  autoFocus
+                  disabled={displayedDueAmount <= 0}
+                  placeholder="Enter amount"
+                  value={paymentAmount}
+                  onFocus={(event) => event.currentTarget.select()}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault()
+                      void handleAddPayment()
+                    }
+                  }}
+                  onChange={(e) => {
+                    const next = e.target.value
+                    if (/^\d*\.?\d*$/.test(next)) {
+                      paymentAmountTouchedRef.current = true
+                      setPaymentAmount(next)
+                    }
+                  }}
                 />
-              </SelectTrigger>
-              <SelectContent>
-                {paymentMethod !== "credit" && <SelectItem value="none">No customer</SelectItem>}
-                {customers?.data.map((customer) => (
-                  <SelectItem key={customer.id} value={String(customer.id)}>
-                    {customer.name}
-                    {customer.phone ? ` (${customer.phone})` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {paymentMethod === "credit" && paymentCustomerId && creditAccount && (
-            <div className="grid grid-cols-2 gap-1 rounded-md bg-muted/50 p-2 text-xs">
-              <span className="text-muted-foreground">Current credit owed</span>
-              <span className="text-right tabular-nums">{creditAccount.outstandingBalance}</span>
-              <span className="text-muted-foreground">Credit limit</span>
-              <span className="text-right tabular-nums">
-                {creditAccount.creditLimit > 0 ? creditAccount.creditLimit : "None"}
-              </span>
-              <span className="font-medium">Remaining credit</span>
-              <span
-                className={`text-right font-medium tabular-nums ${
-                  remainingCredit !== null && remainingCredit < parsedPaymentAmount ? "text-destructive" : ""
-                }`}
-              >
-                {remainingCredit !== null ? remainingCredit : "Unlimited"}
-              </span>
+              </div>
+              {cashChangeDue > 0 && (
+                <div className="flex items-center justify-between rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-2 text-sm">
+                  <span className="text-emerald-700 dark:text-emerald-400">Change to return</span>
+                  <span className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{formatRs(cashChangeDue)}</span>
+                </div>
+              )}
             </div>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full"
-            onClick={handleAddPayment}
-            disabled={
-              createPayment.isPending ||
-              !isValidPaymentAmount ||
-              !isOnline ||
-              (paymentMethod === "credit" && !paymentCustomerId) ||
-              (paymentMethod === "credit" && remainingCredit !== null && parsedPaymentAmount > remainingCredit)
-            }
-          >
-            {createPayment.isPending ? "Recording..." : "Add payment"}
-          </Button>
-          <ClosedHoursOverrideButton closed={operatingHours?.enabled === true && operatingHours.isOpen === false} label="add payment" onConfirm={async () => { await createPaymentOverride.mutateAsync({ type: "payment", method: paymentMethod, amount: parsedPaymentAmount, customerId: paymentCustomerId }); setPaymentAmount(""); toast.success("Payment recorded") }} />
+          </div>
+          <div className="space-y-1 rounded-lg border border-input bg-muted/10 p-3">
+            <Label htmlFor="payment-customer">{paymentMethod === "credit" ? "Charge to" : "Customer (optional)"}</Label>
+            <Popover open={paymentCustomerPickerOpen} onOpenChange={setPaymentCustomerPickerOpen}>
+              <PopoverTrigger
+                render={
+                  <Button id="payment-customer" type="button" variant="outline" role="combobox" aria-expanded={paymentCustomerPickerOpen} className="w-full justify-between font-normal">
+                    {paymentCustomerId
+                      ? selectedCustomer?.name ?? customers?.data.find((customer) => customer.id === paymentCustomerId)?.name ?? "Loading customer…"
+                      : paymentMethod === "credit" ? "Select a customer's tab" : "No customer"}
+                    <ChevronDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
+                  </Button>
+                }
+              />
+              <PopoverContent className="w-[var(--anchor-width)] p-0" align="start">
+                <CommandInput value={paymentCustomerSearch} onChange={(event) => setPaymentCustomerSearch(event.target.value)} placeholder="Search name or phone…" />
+                <CommandList>
+                  {!customersLoading && (customers?.data.length ?? 0) === 0 && <CommandEmpty>No customer found.</CommandEmpty>}
+                  {customersLoading && <div className="px-3 py-2 text-sm text-muted-foreground">Searching…</div>}
+                  {paymentMethod !== "credit" && (
+                    <CommandItem onClick={() => { setPaymentCustomerId(undefined); setPaymentCustomerSearch(""); setPaymentCustomerPickerOpen(false) }}>
+                      No customer
+                    </CommandItem>
+                  )}
+                  {customers?.data.map((customer) => (
+                    <CommandItem
+                      key={customer.id}
+                      active={customer.id === paymentCustomerId}
+                      onClick={() => { setPaymentCustomerId(customer.id); setPaymentCustomerSearch(""); setPaymentCustomerPickerOpen(false) }}
+                    >
+                      <span>{customer.name}</span>
+                      {customer.phone && <span className="ml-auto text-xs text-muted-foreground">{customer.phone}</span>}
+                    </CommandItem>
+                  ))}
+                </CommandList>
+              </PopoverContent>
+            </Popover>
+            {paymentMethod === "credit" && paymentCustomerId && creditAccount && (
+              <div className="mt-2 grid grid-cols-2 gap-1 rounded-md bg-muted/50 p-2 text-xs">
+                <span className="text-muted-foreground">Current credit owed</span>
+                <span className="text-right tabular-nums">{formatRs(creditAccount.outstandingBalance)}</span>
+                <span className="text-muted-foreground">Credit limit</span>
+                <span className="text-right tabular-nums">{creditAccount.creditLimit > 0 ? formatRs(creditAccount.creditLimit) : "None"}</span>
+                <span className="font-medium">Remaining credit</span>
+                <span className={`text-right font-medium tabular-nums ${remainingCredit !== null && remainingCredit < parsedPaymentAmount ? "text-destructive" : ""}`}>
+                  {remainingCredit !== null ? formatRs(remainingCredit) : "Unlimited"}
+                </span>
+                <span className="font-medium">Credit owed after this sale</span>
+                <span className="text-right font-semibold tabular-nums">{formatRs(creditAccount.outstandingBalance + (paymentMethod === "credit" ? recordedPaymentAmount : 0))}</span>
+              </div>
+            )}
+          </div>
+          <div className="mt-auto space-y-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => handleAddPayment()}
+              disabled={
+                createPayment.isPending || createPaymentOverride.isPending ||
+                !isValidPaymentAmount ||
+                displayedDueAmount <= 0 ||
+                !isOnline ||
+                (paymentMethod === "credit" && !paymentCustomerId) ||
+                (paymentMethod === "credit" && remainingCredit !== null && parsedPaymentAmount > remainingCredit)
+              }
+            >
+              {createPayment.isPending || createPaymentOverride.isPending
+                ? "Recording..."
+                : displayedDueAmount <= 0
+                  ? "Nothing left to pay"
+                  : !isOnline
+                    ? "Offline"
+                    : paymentMethod === "credit" && !paymentCustomerId
+                      ? "Select a customer"
+                      : !isValidPaymentAmount
+                        ? "Enter an amount"
+                        : paymentMethod === "credit" && remainingCredit !== null && parsedPaymentAmount > remainingCredit
+                          ? "Credit limit exceeded"
+                          : "Pay"}
+            </Button>
+            <ClosedHoursOverrideButton closed={operatingHours?.enabled === true && operatingHours.isOpen === false} label="add payment" onConfirm={() => handleAddPayment(true)} />
+          </div>
         </div>
 
-          <div className="space-y-3 rounded-lg border border-input p-3">
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase">
-                <ReceiptIcon className="size-3.5" />
-                Payment summary
-              </h3>
-              <BillReceiptDialog orderId={orderId} />
+          <div className="flex h-full flex-col gap-3 rounded-lg border border-input p-3">
+            <div className="rounded-lg border border-input bg-muted/10 p-3">
+              <OrderDiscountForm orderId={orderId} />
             </div>
 
             {/* Totals — Due is the one number that matters at a glance, so it's
@@ -809,31 +898,25 @@ function EditableCart({
             <div className="rounded-lg border border-input p-3">
               <div className="grid grid-cols-2 gap-y-1 text-sm text-muted-foreground">
                 <span>Subtotal</span>
-                <span className="text-right tabular-nums">{order.subtotal}</span>
-                {order.discountAmount > 0 && (
-                  <>
-                    <span>Discount</span>
-                    <span className="text-right tabular-nums">-{order.discountAmount}</span>
-                  </>
-                )}
+                <span className="text-right tabular-nums">{formatRs(order.subtotal)}</span>
+                <span>Discount</span>
+                <span className="text-right tabular-nums">-{formatRs(order.discountAmount)}</span>
                 <span className="font-medium text-foreground">Grand total</span>
-                <span className="text-right font-medium text-foreground tabular-nums">{order.grandTotal}</span>
+                <span className="text-right font-medium text-foreground tabular-nums">{formatRs(order.grandTotal)}</span>
                 <span>Paid</span>
-                <span className="text-right tabular-nums">{cashPaidAmount}</span>
-                {creditAmount > 0 && (
-                  <>
-                    <span>On credit</span>
-                    <span className="text-right tabular-nums">{creditAmount}</span>
-                  </>
-                )}
+                <span className="text-right tabular-nums">{formatRs(cashPaidAmount)}</span>
+                <span>On credit</span>
+                <span className="text-right tabular-nums">{formatRs(creditAmount)}</span>
               </div>
               <Separator className="my-2" />
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">{displayedDueAmount > 0 ? "Due" : "Status"}</span>
                 {displayedDueAmount > 0 ? (
                   <span className="text-lg font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-                    {displayedDueAmount}
+                    {formatRs(displayedDueAmount)}
                   </span>
+                ) : creditAmount > 0 && cashPaidAmount <= 0 ? (
+                  <span className="text-sm font-semibold text-muted-foreground">Charged to credit</span>
                 ) : (
                   <span className="flex items-center gap-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2Icon className="size-4" />
@@ -844,36 +927,60 @@ function EditableCart({
             </div>
 
             {(payments?.data.length ?? 0) > 0 && (
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <h4 className="text-xs font-semibold text-muted-foreground uppercase">Payment details</h4>
-                <div className="divide-y divide-border rounded-lg border border-input">
-                  {payments?.data.map((payment) => (
-                    <div key={payment.id} className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs">
-                      <div className="flex items-center gap-1.5">
+                {payments?.data.map((payment) => (
+                  <div key={payment.id} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${payment.type === "refund" ? "border-destructive/30 bg-destructive/5" : "border-input bg-muted/20"}`}>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold capitalize">{payment.method}</span>
                         <Badge variant={payment.type === "refund" ? "destructive" : "secondary"}>{payment.type}</Badge>
-                        <span className="capitalize text-muted-foreground">{payment.method}</span>
                       </div>
-                      <span className="font-medium tabular-nums">{payment.amount}</span>
+                      <p className="truncate text-[11px] text-muted-foreground">{payment.paymentNumber}</p>
                     </div>
-                  ))}
-                </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="text-sm font-semibold tabular-nums">{formatRs(payment.amount)}</span>
+                      {canRefundPayments && payment.type === "payment" && payment.status === "completed" && payment.method !== "credit" && (
+                        <AlertDialog>
+                          <AlertDialogTrigger render={<Button type="button" variant="ghost" size="xs" className="text-destructive">Undo</Button>} />
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Reverse this payment?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                This records a refund of {formatRs(payment.amount)} for the {payment.method} payment. You can then record it again with the correct method.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Keep payment</AlertDialogCancel>
+                              <AlertDialogAction variant="destructive" disabled={createPayment.isPending} onClick={() => void handleUndoPayment(payment)}>
+                                Reverse payment
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 
             {canRecordPayment && (
-              <>
+              <div className="mt-auto space-y-2">
+                <div className={`grid gap-2 ${displayedDueAmount <= 0 && unservedItemCount > 0 && canForceComplete && isOnline ? "grid-cols-2" : "grid-cols-1"}`}>
                 <Button
                   className="w-full"
-                  size="lg"
-                  onClick={handleCompleteSale}
-                  disabled={displayedDueAmount > 0 || updateStatus.isPending || !isOnline}
+                  size="sm"
+                  onClick={() => handleCompleteSale()}
+                  disabled={displayedDueAmount > 0 || updateStatus.isPending || updateStatusOverride.isPending || !isOnline}
+                  title={unservedItemCount > 0 ? `Complete sale; ${unservedItemCount} unserved item${unservedItemCount === 1 ? "" : "s"} will auto-serve` : undefined}
                 >
                   {!isOnline ? (
                     "Offline"
                   ) : displayedDueAmount > 0 ? (
-                    `Due ${displayedDueAmount}`
+                    `Due ${formatRs(displayedDueAmount)}`
                   ) : unservedItemCount > 0 ? (
-                    `Complete sale (${unservedItemCount} unserved item${unservedItemCount === 1 ? "" : "s"} will auto-serve)`
+                    "Complete sale"
                   ) : (
                     <>
                       <CheckCircle2Icon />
@@ -887,7 +994,7 @@ function EditableCart({
                     <AlertDialogTrigger
                       render={
                         <Button className="w-full" size="sm" variant="outline" disabled={updateStatus.isPending}>
-                          Void {unservedItemCount} unserved item{unservedItemCount === 1 ? "" : "s"} instead
+                          Void {unservedItemCount} item{unservedItemCount === 1 ? "" : "s"}
                         </Button>
                       }
                     />
@@ -895,11 +1002,21 @@ function EditableCart({
                       <AlertDialogHeader>
                         <AlertDialogTitle>Void unserved items and complete?</AlertDialogTitle>
                         <AlertDialogDescription>
-                          {unservedItemCount} item{unservedItemCount === 1 ? " hasn't" : "s haven't"} been served yet.
-                          This drops {unservedItemCount === 1 ? "it" : "them"} from the bill entirely (releasing any
-                          reserved stock) instead of charging for and serving{" "}
-                          {unservedItemCount === 1 ? "it" : "them"} — use this only when the guest genuinely didn&apos;t
-                          get {unservedItemCount === 1 ? "it" : "them"}. This cannot be undone.
+                          <span>{unservedItemCount} unserved item{unservedItemCount === 1 ? "" : "s"} will be removed from the bill:</span>
+                          <ul className="my-2 list-disc space-y-1 pl-5">
+                            {itemsToVoid.map((item) => {
+                              const name = item.foodName || foodName(item.foodId)
+                              const variant = item.variantName ?? variantName(item.foodVariantId)
+                              return (
+                                <li key={item.id}>
+                                  {item.quantity}x {name}{variant && variant !== name ? ` - ${variant}` : ""}
+                                  <span className="ml-1 text-muted-foreground">({formatRs(item.totalAmount)})</span>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                          <span className="font-semibold text-foreground">New total: {formatRs(totalAfterVoid)}</span>
+                          <span className="mt-2 block">Reserved stock will be released. This cannot be undone.</span>
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
@@ -911,8 +1028,9 @@ function EditableCart({
                     </AlertDialogContent>
                   </AlertDialog>
                 )}
-                <ClosedHoursOverrideButton closed={operatingHours?.enabled === true && operatingHours.isOpen === false} label="complete sale" onConfirm={handleCompleteSaleOverride} />
-              </>
+                </div>
+                <ClosedHoursOverrideButton closed={operatingHours?.enabled === true && operatingHours.isOpen === false} label="complete sale" onConfirm={() => handleCompleteSale(true)} />
+              </div>
             )}
           </div>
             </div>
@@ -995,7 +1113,7 @@ function CartItemRow({
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            {item.unitPrice} each &middot; total {item.totalAmount}
+            {formatRs(item.unitPrice)} each &middot; total {formatRs(item.totalAmount)}
           </p>
         </div>
         {item.status === "stock_reserved" && (
@@ -1170,7 +1288,7 @@ function SentItemRow({
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            {item.unitPrice} each &middot; total {item.totalAmount}
+            {formatRs(item.unitPrice)} each &middot; total {formatRs(item.totalAmount)}
           </p>
           {!compact && <p className="text-xs text-muted-foreground">Ordered by {item.createdByName} &middot; ordered at {formatOrderedAt(item.createdAt)}</p>}
         </div>
@@ -1255,7 +1373,7 @@ function ReadOnlySentItemRow({
         </Badge>
       </div>
       <p className="text-xs text-muted-foreground">
-        Qty {item.quantity} &middot; {item.unitPrice} each
+            Qty {item.quantity} &middot; {formatRs(item.unitPrice)} each
         {item.note ? ` · ${item.note}` : ""}
       </p>
       {!compact && <p className="text-xs text-muted-foreground">Ordered by {item.createdByName} &middot; ordered at {formatOrderedAt(item.createdAt)}</p>}
@@ -1296,7 +1414,7 @@ function LocalCartItemRow({
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            {item.unitPrice} each &middot; total {(item.unitPrice * item.quantity).toFixed(2)}
+            {formatRs(item.unitPrice)} each &middot; total {formatRs(item.unitPrice * item.quantity)}
           </p>
         </div>
         <Button

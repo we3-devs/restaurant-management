@@ -7,8 +7,9 @@ import { Button } from "@rms/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@rms/ui/dialog"
 import { Skeleton } from "@rms/ui/skeleton"
 import { useOrder, useOrderItems } from "@rms/api-client/hooks/use-orders"
-import { CartPanel, type CartPanelView } from "./cart-panel"
+import { CartPanel } from "./cart-panel"
 import { useLocalCartContext } from "./local-cart-context"
+import { OrderPaymentDialog } from "./order-payment-dialog"
 
 /**
  * Floating bubble per FRONTEND_DESIGN_SYSTEM.md's POS spec — the cart is
@@ -16,7 +17,7 @@ import { useLocalCartContext } from "./local-cart-context"
  */
 export function FloatingCart({ orderId, basePath = "/operational/pos" }: { orderId: number; basePath?: string }) {
   const [open, setOpen] = useState(false)
-  const [view, setView] = useState<CartPanelView>("cart")
+  const [paymentOpen, setPaymentOpen] = useState(false)
   const [printTicket, setPrintTicket] = useState(false)
   const { data: order } = useOrder(orderId)
   const { data: items, isLoading } = useOrderItems(orderId)
@@ -27,10 +28,7 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
   return (
     <>
       <Button
-        onClick={() => {
-          setView("cart")
-          setOpen(true)
-        }}
+        onClick={() => setOpen(true)}
         aria-label="Open cart"
         className="fixed right-6 bottom-6 z-30 size-16 rounded-full p-0 shadow-popover xl:hidden"
       >
@@ -51,45 +49,40 @@ export function FloatingCart({ orderId, basePath = "/operational/pos" }: { order
           <CartPanel
             orderId={orderId}
             basePath={basePath}
-            view={view}
+            view="cart"
             compact
             printKitchenTicket={printTicket}
             onPrintKitchenTicketChange={setPrintTicket}
             onViewFullCart={() => {
-              setView("cart")
               setOpen(true)
             }}
-            onOpenPayment={() => setView("payment")}
-            onBackToCart={() => setView("cart")}
+            onOpenPayment={() => { setOpen(false); setPaymentOpen(true) }}
           />
         </div>
       </aside>
       <Dialog
         open={open}
-        onOpenChange={(nextOpen) => {
-          setOpen(nextOpen)
-          if (nextOpen) setView("cart")
-        }}
+        onOpenChange={setOpen}
       >
         <DialogContent
-          className={`overflow-visible ${view === "payment" ? "sm:max-w-5xl lg:max-w-6xl" : "sm:max-w-2xl lg:max-w-3xl"}`}
+          className="overflow-visible sm:max-w-2xl lg:max-w-3xl"
           showCloseButton={order?.status !== "completed"}
           closeButtonClassName="top-0 -right-10 rounded-md bg-destructive text-destructive-foreground shadow-md hover:bg-destructive/90"
         >
           <div className="max-h-[92vh] min-h-[70vh] overflow-y-auto">
-            <DialogTitle className="sr-only">{view === "payment" ? "Payment" : "Cart"}</DialogTitle>
+            <DialogTitle className="sr-only">Cart</DialogTitle>
             <CartPanel
               orderId={orderId}
               basePath={basePath}
-              view={view}
+              view="cart"
               printKitchenTicket={printTicket}
               onPrintKitchenTicketChange={setPrintTicket}
-              onOpenPayment={() => setView("payment")}
-              onBackToCart={() => setView("cart")}
+              onOpenPayment={() => { setOpen(false); setPaymentOpen(true) }}
             />
           </div>
         </DialogContent>
       </Dialog>
+      <OrderPaymentDialog orderId={orderId} basePath={basePath} open={paymentOpen} onOpenChange={setPaymentOpen} />
     </>
   )
 }

@@ -35,8 +35,8 @@ export function PaymentMethodPicker({
 }) {
   const options = exclude ? PAYMENT_METHOD_OPTIONS.filter((option) => !exclude.includes(option.value)) : PAYMENT_METHOD_OPTIONS
   return (
-    <div className="space-y-1.5">
-      <span className="text-sm font-medium">Select method</span>
+    <div>
+      <span className="mb-3 block text-sm font-medium">Select method</span>
       <div className="grid grid-cols-2 gap-2">
         {options.map(({ value: method, label, description, icon: Icon }) => (
           <button
@@ -45,7 +45,7 @@ export function PaymentMethodPicker({
             onClick={() => onChange(method)}
             className={cn(
               "flex flex-col gap-1.5 rounded-lg border p-2.5 text-left transition-colors",
-              value === method ? "border-foreground bg-muted/50" : "border-input hover:bg-muted/30",
+              value === method ? "border-emerald-500 bg-muted/50" : "border-input hover:bg-muted/30",
             )}
           >
             <Icon className="size-4" />

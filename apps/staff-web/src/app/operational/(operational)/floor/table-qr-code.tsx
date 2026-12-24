@@ -8,7 +8,7 @@ import { BrandedQrPoster } from "@rms/ui/branded-qr-poster"
 import { useBranding } from "@rms/api-client/hooks/use-branding"
 
 /** Renders the guest self-ordering QR for a table, linking into this app's own /guest?table= page. */
-export function TableQrCode({ value, tableLabel, size = 176 }: { value: string; tableLabel: string; size?: number }) {
+export function TableQrCode({ value, tableLabel, size = 176, plain = false }: { value: string; tableLabel: string; size?: number; plain?: boolean }) {
   const [dataUrl, setDataUrl] = useState<string | null>(null)
   const branding = useBranding()
 
@@ -29,6 +29,8 @@ export function TableQrCode({ value, tableLabel, size = 176 }: { value: string; 
   if (!dataUrl) {
     return <Skeleton style={{ width: size, height: size }} className="rounded-lg" />
   }
+
+  if (plain) return <img src={dataUrl} alt={`Guest ordering QR for ${tableLabel}`} width={size} height={size} className="block rounded-lg" />
 
   return <BrandedQrPoster qrDataUrl={dataUrl} tableLabel={tableLabel} branding={branding} />
 }
