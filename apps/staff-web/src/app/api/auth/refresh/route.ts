@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { backendUrl } from "@rms/auth/config"
 import { tenantHeaders } from "@rms/auth/tenant"
 import { clearAuthCookies, getRefreshToken, setAuthCookies } from "@/lib/auth/session"
+import { publicRequestUrl } from "@/lib/public-request-url"
 
 
 type AuthTokens = { accessToken: string; refreshToken: string }
@@ -90,7 +91,7 @@ function safeReturnPath(value: string | null, base: string): string {
 
 /** /login tagged with why the session ended, so an unexpected logout explains itself. */
 function loginWithReason(request: NextRequest, reason: string): URL {
-  const url = new URL("/login", request.url)
+  const url = new URL("/login", publicRequestUrl(request))
   url.searchParams.set("reason", reason)
   return url
 }
@@ -107,7 +108,8 @@ function escapeHtml(value: string): string {
  * browser back to the page it was on.
  */
 export async function GET(request: NextRequest) {
-  const next = safeReturnPath(request.nextUrl.searchParams.get("next"), request.url)
+  const publicUrl = publicRequestUrl(request)
+  const next = safeReturnPath(request.nextUrl.searchParams.get("next"), publicUrl)
   const requestTenantHeaders = tenantHeaders(request)
   const tenantSlug = requestTenantHeaders.get("x-tenant-slug")
   const outcome = await redeem(await getRefreshToken(), tenantSlug)
@@ -123,7 +125,7 @@ export async function GET(request: NextRequest) {
       },
       cache: "no-store",
     }).catch(() => null)
-    if (me?.ok) return NextResponse.redirect(new URL(next, request.url))
+    if (me?.ok) return NextResponse.redirect(new URL(next, publicUrl))
     if (me && me.status === 401) {
       console.warn(`[auth] refresh detour: fresh token rejected by /auth/me: ${me.status} ${(await me.text().catch(() => "")).slice(0, 200)}`)
       await clearAuthCookies()

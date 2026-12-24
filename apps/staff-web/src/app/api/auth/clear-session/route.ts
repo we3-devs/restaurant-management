@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { clearAuthCookies } from "@/lib/auth/session"
+import { publicRequestUrl } from "@/lib/public-request-url"
 
 /**
  * GET so `redirect()` from a Server Component (the DAL's verifySession) can
@@ -12,9 +13,10 @@ import { clearAuthCookies } from "@/lib/auth/session"
  */
 export async function GET(request: Request) {
   await clearAuthCookies()
-  const loginUrl = new URL("/login", request.url)
+  const requestUrl = publicRequestUrl(request)
+  const loginUrl = new URL("/login", requestUrl)
   // Carry the caller's reason code through, so the logout shows why.
-  const reason = new URL(request.url).searchParams.get("reason")
+  const reason = requestUrl.searchParams.get("reason")
   if (reason && /^[a-z_]{1,40}$/.test(reason)) loginUrl.searchParams.set("reason", reason)
   return NextResponse.redirect(loginUrl)
 }
