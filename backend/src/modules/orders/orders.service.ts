@@ -963,6 +963,9 @@ export class OrdersService {
     const order = await this.findOne(id);
     await this.operatingHoursService.assertOperational(order.outletId);
     const fromStatus = order.status;
+    // A retry after a completed response was delayed is a no-op. This keeps
+    // completion side effects such as loyalty earning from running twice.
+    if (dto.status === 'completed' && fromStatus === 'completed') return order;
 
     // A "pending" order that never had anything added to it (customer sat
     // down and left, or staff started a sale by mistake) has nothing to
@@ -2421,12 +2424,12 @@ export class OrdersService {
     const subtotal = await this.computeBillableSubtotal(orderId);
     const discountAmount =
       order.discountType === 'flat'
-        ? order.discountValue
+        ? Math.min(order.discountValue, subtotal)
         : order.discountType === 'percentage'
           ? round2((subtotal * order.discountValue) / 100)
           : 0;
     const grandTotal = round2(
-      subtotal - discountAmount - order.loyaltyDiscountAmount,
+      Math.max(0, subtotal - discountAmount - order.loyaltyDiscountAmount),
     );
 
     order.subtotal = subtotal;

@@ -151,7 +151,6 @@ export default function StaffKitchenPage() {
               <div className="flex flex-col items-center gap-2 py-12 text-center">
                 <ChefHatIcon className="size-8 text-muted-foreground" />
                 <p className="text-sm font-medium">Nothing left to prepare</p>
-                <p className="text-sm text-muted-foreground">Items sent to the kitchen will show up here until served.</p>
               </div>
             ) : (
               visibleTickets.map((ticket) => (

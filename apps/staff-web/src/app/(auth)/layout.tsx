@@ -32,9 +32,6 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             <h2 className="font-heading mt-3 text-xl font-semibold tracking-tight">
               Staff sign in
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Use your credentials to continue.
-            </p>
           </div>
           {children}
         </div>

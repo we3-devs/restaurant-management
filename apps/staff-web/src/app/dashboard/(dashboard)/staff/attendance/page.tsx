@@ -153,7 +153,6 @@ export default function AttendancePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-medium">Staff attendance QR codes{activeOutlet ? ` — ${activeOutlet.name}` : ""}</p>
-              <p className="text-sm text-muted-foreground">View or print the permanent clock-in and clock-out QR codes for {activeOutlet?.name ?? "the selected outlet"}.</p>
             </div>
             <Button onClick={createQrCodes} disabled={qrLoading}>
               {qrLoading ? "Loading…" : "View QR codes"}
@@ -164,7 +163,7 @@ export default function AttendancePage() {
               {[['Clock in', qrSetup.clockInUrl], ['Clock out', qrSetup.clockOutUrl]].map(([label, url]) => (
                 <div key={url} className="flex items-center gap-3 rounded-lg border p-3">
                   <QrCode value={url} size={120} />
-                  <div className="text-sm"><p className="font-medium">{label}</p><p className="text-muted-foreground">Print and place at the staff entrance.</p></div>
+                  <div className="text-sm"><p className="font-medium">{label}</p></div>
                 </div>
               ))}
             </div>
@@ -219,7 +218,7 @@ export default function AttendancePage() {
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
           <CalendarClockIcon className="size-8 text-muted-foreground" />
           <p className="text-sm font-medium">No attendance records found</p>
-          <p className="text-sm text-muted-foreground">Clock in an employee to get started.</p>
+
         </div>
       ) : (
         <div className={isPlaceholderData ? "opacity-60 transition-opacity" : undefined}>

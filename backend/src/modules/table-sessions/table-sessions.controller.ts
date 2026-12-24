@@ -19,6 +19,7 @@ import { ListTableSessionsQueryDto } from './dto/list-table-sessions-query.dto';
 import { SetTableSessionCustomerDto } from './dto/set-table-session-customer.dto';
 import { TransferTableSessionDto } from './dto/transfer-table-session.dto';
 import { MergeTableSessionDto } from './dto/merge-table-session.dto';
+import { SetTableSessionGuestCountDto } from './dto/set-table-session-guest-count.dto';
 import { TableSessionsService } from './table-sessions.service';
 
 @ApiTags('table-sessions')
@@ -133,6 +134,18 @@ export class TableSessionsController {
   ) {
     await this.assertSessionAccess(id, user);
     return this.tableSessionsService.setCustomer(id, dto.customerId);
+  }
+
+  @Post(':id/guest-count')
+  @RequirePermissions('table-sessions.manage')
+  @ApiOperation({ summary: 'Sets the guest count for an open table session' })
+  async setGuestCount(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SetTableSessionGuestCountDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.assertSessionAccess(id, user);
+    return this.tableSessionsService.setGuestCount(id, dto.guestCount);
   }
 
   @Get(':id/customers')

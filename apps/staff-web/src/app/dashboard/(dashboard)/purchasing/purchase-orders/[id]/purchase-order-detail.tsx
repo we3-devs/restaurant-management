@@ -287,7 +287,7 @@ function PurchaseOrderItemsSection({
           <p className="text-sm text-muted-foreground">No items yet.</p>
         ) : (
         <>
-        <p className="text-xs text-muted-foreground">Inventory is updated when goods are received against this purchase order. Approved orders remain pending until receipt.</p>
+
         <Table>
             <TableHeader>
               <TableRow>

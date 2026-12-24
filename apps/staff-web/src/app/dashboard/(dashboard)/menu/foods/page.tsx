@@ -203,7 +203,6 @@ export function FoodsList({ readOnly }: { readOnly: boolean }) {
             <Popover open={prepPopoverOpen} onOpenChange={setPrepPopoverOpen}>
               <PopoverTrigger render={<Button variant="outline" size="sm"><ChefHatIcon /> Needs prep ({selectedIds.length})</Button>} />
               <PopoverContent className="space-y-3">
-                <p className="text-xs text-muted-foreground">Set which department prepares the selected foods, or clear it to mark them ready-made (no kitchen prep).</p>
                 <Select value={bulkDepartment} onValueChange={(value) => setBulkDepartment(value ?? "none")}>
                   <SelectTrigger className="w-full"><SelectValue placeholder="None — ready-made" /></SelectTrigger>
                   <SelectContent>

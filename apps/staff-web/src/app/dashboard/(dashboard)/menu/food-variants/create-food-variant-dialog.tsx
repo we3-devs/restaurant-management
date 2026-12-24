@@ -118,19 +118,17 @@ export function CreateFoodVariantDialog() {
             />
             {(
               [
-                ["variantId", "Variant", active(variants), "e.g. Chicken", variantsLoading],
-                ["subVariantId", "Sub-variant", active(subVariants), "e.g. Full", subVariantsLoading],
+                ["variantId", "Variant", active(variants), variantsLoading],
+                ["subVariantId", "Sub-variant", active(subVariants), subVariantsLoading],
               ] as const
-            ).map(([fieldName, label, options, hint, loading]) => (
+            ).map(([fieldName, label, options, loading]) => (
               <FormField
                 key={fieldName}
                 control={form.control}
                 name={fieldName}
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>
-                      {label} <span className="text-muted-foreground">({hint})</span>
-                    </FormLabel>
+                    <FormLabel>{label}</FormLabel>
                     <Select
                       value={field.value ? String(field.value) : "none"}
                       onValueChange={(value) =>
@@ -194,7 +192,7 @@ export function CreateFoodVariantDialog() {
                       {ingredients?.data.map((ingredient) => <SelectItem key={ingredient.id} value={String(ingredient.id)}>{ingredient.name} ({ingredient.code})</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">For beverages, consumables, and other direct-sale items. Each food item tracks its own stock.</p>
+
                   <FormMessage />
                 </FormItem>
               )}

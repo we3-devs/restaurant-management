@@ -219,7 +219,6 @@ export function FoodDetail({ foodId }: { foodId: number }) {
                       purpose="food"
                       value={field.value ?? ""}
                       onChange={field.onChange}
-                      hint="Shown on the guest menu. Variants share this image."
                     />
                     <FormMessage />
                   </FormItem>

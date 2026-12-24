@@ -184,9 +184,6 @@ export default function NotificationSettingsPage() {
                     return (
                       <FormItem className="col-span-2">
                         <FormLabel>Cash payment notifications go to</FormLabel>
-                        <p className="text-xs text-muted-foreground">
-                          Pick which additional positions should receive these.
-                        </p>
                         <div className="flex flex-wrap gap-3 pt-1">
                           {positions
                             ?.filter((position) => position.isActive)
@@ -251,9 +248,6 @@ export default function NotificationSettingsPage() {
                     return (
                       <FormItem className="col-span-2">
                         <FormLabel>New guest order alerts go to</FormLabel>
-                        <p className="text-xs text-muted-foreground">
-                          Which positions get a notification (and sound, if enabled above) when a guest places or adds to an order.
-                        </p>
                         <div className="flex flex-wrap gap-3 pt-1">
                           {positions
                             ?.filter((position) => position.isActive)
@@ -288,9 +282,6 @@ export default function NotificationSettingsPage() {
                     return (
                       <FormItem className="col-span-2">
                         <FormLabel>Guest check-in alerts go to</FormLabel>
-                        <p className="text-xs text-muted-foreground">
-                          Which positions get a notification (and sound, if enabled above) when a guest checks in / joins a table.
-                        </p>
                         <div className="flex flex-wrap gap-3 pt-1">
                           {positions
                             ?.filter((position) => position.isActive)

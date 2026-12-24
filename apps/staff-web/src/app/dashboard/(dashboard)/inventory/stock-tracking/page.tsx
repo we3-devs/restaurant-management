@@ -206,10 +206,6 @@ export default function StockTrackingPage() {
         />
       </div>
 
-      {!canEdit && (
-        <p className="text-sm text-muted-foreground">You can view stock tracking, but changing it needs the foods and ingredients manage permissions.</p>
-      )}
-
       {showSkeleton ? (
         <TableSkeleton rows={6} columns={3} />
       ) : menuFoods.length === 0 ? (

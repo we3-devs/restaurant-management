@@ -192,9 +192,6 @@ export default function PosSettingsPage() {
                     </FormItem>
                   )}
                 />
-                <p className="col-span-2 text-xs text-muted-foreground">
-                  Preview: {formatBillNumberPreview(form.watch("receiptPrefix"), form.watch("billNumberDigits"), form.watch("billNumberResetPeriod"))}
-                </p>
 
                 {/* Invoice Settings */}
                 <hr className="col-span-2" />
@@ -255,9 +252,6 @@ export default function PosSettingsPage() {
                     </FormItem>
                   )}
                 />
-                <p className="col-span-2 text-xs text-muted-foreground">
-                  Preview: {formatInvoiceNumberPreview(form.watch("invoicePrefix"), form.watch("invoiceNumberDigits"), form.watch("invoiceNumberResetPeriod"))}
-                </p>
 
                 <FormField
                   control={form.control}

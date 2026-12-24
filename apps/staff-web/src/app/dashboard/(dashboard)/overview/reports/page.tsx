@@ -36,7 +36,6 @@ export default function ReportsPage() {
     <div className="page-shell space-y-7">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Reports</h1>
-        <p className="text-sm text-muted-foreground">Pick a report to filter by date range, search and export.</p>
       </div>
 
       <div className="max-w-md">
@@ -46,7 +45,7 @@ export default function ReportsPage() {
       {groups.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
           <p className="text-sm font-medium">No reports match &ldquo;{filter}&rdquo;</p>
-          <p className="text-sm text-muted-foreground">Try a different term.</p>
+
         </div>
       ) : (
         <div className="space-y-8">
@@ -64,7 +63,7 @@ export default function ReportsPage() {
                       {report.label}
                       <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
                     </span>
-                    <span className="text-sm text-muted-foreground">{report.description}</span>
+
                   </Link>
                 ))}
               </div>

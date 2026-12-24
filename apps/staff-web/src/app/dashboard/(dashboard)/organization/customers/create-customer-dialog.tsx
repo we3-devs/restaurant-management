@@ -65,7 +65,7 @@ export function CreateCustomerDialog() {
               name="phone"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Phone <span className="text-destructive">*</span></FormLabel>
+                  <FormLabel>Phone (optional)</FormLabel>
                   <FormControl required type="tel" placeholder="555-0100" {...field} />
                   <FormMessage />
                 </FormItem>

@@ -235,7 +235,6 @@ export function OutletDepartmentDetail({ departmentId }: { departmentId: number 
           <CardTitle>Assigned staff</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">Assign staff members from {outlet?.name ?? "this outlet"} to this department.</p>
           {canManage && (
             <Select
               items={(outletEmployees?.data ?? [])

@@ -367,7 +367,7 @@ export default function KitchenPage() {
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
           <ChefHatIcon className="size-8 text-muted-foreground" />
           <p className="text-sm font-medium">No active kitchen tickets</p>
-          <p className="text-sm text-muted-foreground">Orders sent to the kitchen will show up here.</p>
+
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3">

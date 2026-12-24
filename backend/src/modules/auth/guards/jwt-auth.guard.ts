@@ -1,4 +1,4 @@
-import { ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import type { AuthenticatedRequest } from '../types/authenticated-request';
@@ -6,6 +6,8 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
+  private readonly logger = new Logger(JwtAuthGuard.name);
+
   constructor(
     private readonly reflector: Reflector,
   ) {
@@ -28,5 +30,23 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       throw new ForbiddenException('Control-plane accounts cannot access the tenant API');
     }
     return true;
+  }
+
+  handleRequest<TUser = unknown>(
+    err: unknown,
+    user: unknown,
+    info: unknown,
+    context: ExecutionContext,
+    status?: unknown,
+  ): TUser {
+    if (err || !user) {
+      const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+      const authorization = request.headers.authorization;
+      const reason = info instanceof Error ? info.message.slice(0, 100) : 'token_rejected';
+      this.logger.warn(
+        `[AUTH:JWT_REJECTED] method=${request.method} path=${request.path} bearer=${authorization?.startsWith('Bearer ') ? 'present' : 'missing'} reason=${reason}`,
+      );
+    }
+    return super.handleRequest<TUser>(err, user, info, context, status);
   }
 }

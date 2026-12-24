@@ -26,6 +26,10 @@ export function OrderDiscountForm({ orderId }: { orderId: number }) {
   // Unlike a payment amount, 0 is a legitimate, submittable value here (it
   // clears an existing discount) — only a blank/invalid field blocks Apply.
   const isValidDiscountValue = discountValue.trim() !== "" && Number.isFinite(parsedDiscountValue) && parsedDiscountValue >= 0
+  const projectedTotal = order
+    ? Math.max(0, order.subtotal - Math.min(parsedDiscountValue, order.subtotal) - order.loyaltyDiscountAmount)
+    : 0
+  const paymentOverage = order ? Math.max(0, order.paidAmount - projectedTotal) : 0
 
   // Re-seed the editable field whenever a different order loads — without
   // an effect, per React's "adjusting state when a prop changes" pattern.
@@ -51,25 +55,46 @@ export function OrderDiscountForm({ orderId }: { orderId: number }) {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <Input
-        type="text"
-        inputMode="decimal"
-        value={discountValue}
-        onChange={(e) => {
-          const next = e.target.value
-          if (/^\d*\.?\d*$/.test(next)) setDiscountValue(next)
-        }}
-        placeholder="Discount amount"
-      />
+    <div className="space-y-1.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+        <div className="space-y-1">
+          <label htmlFor={`order-discount-${orderId}`} className="text-xs font-medium">Discount amount (Rs)</label>
+          <div className="relative">
+            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-medium text-muted-foreground">Rs</span>
+            <Input
+              id={`order-discount-${orderId}`}
+              className="pl-10"
+              type="text"
+              inputMode="decimal"
+              value={discountValue}
+              onChange={(e) => {
+                const next = e.target.value
+                if (/^\d*\.?\d*$/.test(next)) setDiscountValue(next)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault()
+                  void handleApply()
+                }
+              }}
+              placeholder="Enter amount"
+            />
+          </div>
+        </div>
       <Button
         variant="outline"
-        size="sm"
+        size="xs"
         onClick={handleApply}
         disabled={updateOrder.isPending || !isValidDiscountValue}
       >
-        {updateOrder.isPending ? "Saving..." : "Apply discount"}
+        {updateOrder.isPending ? "Saving..." : "Apply"}
       </Button>
+      </div>
+      {paymentOverage > 0 && (
+        <p className="text-xs text-amber-600 dark:text-amber-400">
+          Recorded payments exceed the new total by Rs {new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(paymentOverage)}. The remaining due will be recalculated.
+        </p>
+      )}
     </div>
   )
 }

@@ -406,7 +406,6 @@ export function EmployeeDetail({ employeeId }: { employeeId: number }) {
           <CardTitle>Departments</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">Assign this staff member to one or more departments in {outlet?.name ?? "this outlet"}.</p>
           {canManage && (
             <Select
               items={(departments?.data ?? [])

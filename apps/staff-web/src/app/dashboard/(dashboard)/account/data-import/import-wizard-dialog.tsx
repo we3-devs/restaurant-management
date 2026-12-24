@@ -263,7 +263,6 @@ export function ImportWizardDialog({ config }: { config: DataImportDomainConfig 
                     Remove {selectedRowIds.size} row{selectedRowIds.size === 1 ? "" : "s"}
                   </Button>
                 )}
-                <p className="ml-auto text-xs text-muted-foreground">Edit any cell to fix errors, or select a row to remove it.</p>
               </div>
               <div className="max-h-96 overflow-auto rounded-md border">
                 <Table style={{ minWidth: `${config.columns.reduce((sum, c) => sum + (c.minWidth ?? 100), 80 + 120)}px` }}>

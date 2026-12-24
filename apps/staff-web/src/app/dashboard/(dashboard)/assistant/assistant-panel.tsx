@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@rms/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@rms/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@rms/ui/card";
 import { Input } from "@rms/ui/input";
 import { apiClient } from "@rms/api-client/client";
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context";
@@ -54,14 +54,13 @@ export function AssistantPanel() {
 		<div className="space-y-6">
 			<div>
 				<h1 className="text-2xl font-semibold">Restra AI</h1>
-				<p className="text-sm text-muted-foreground">Your playful AI sidekick for restaurant operations.</p>
 			</div>
 			<Card className="bg-card bg-none">
 				<CardHeader>
 					<div className="flex items-center justify-between gap-3">
 						<div>
 							<CardTitle>Ask a question</CardTitle>
-							<CardDescription>{outletId ? `Using outlet #${outletId}` : "Using all accessible outlets"}</CardDescription>
+
 						</div>
 						{messages.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setMessages([]); setMessage(""); }}><Trash2Icon /> Clear</Button>}
 					</div>

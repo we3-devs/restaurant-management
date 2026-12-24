@@ -22,13 +22,14 @@ export class CreateCustomerDto {
   @MaxLength(255)
   name: string;
 
-  @ApiProperty({ description: 'Required customer phone number' })
+  @ApiPropertyOptional({ description: 'Optional customer phone number' })
+  @IsOptional()
   @IsString()
   @MaxLength(255)
   @Matches(NEPAL_PHONE_PATTERN, {
     message: 'phone must be a valid Nepal mobile number',
   })
-  phone: string;
+  phone?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

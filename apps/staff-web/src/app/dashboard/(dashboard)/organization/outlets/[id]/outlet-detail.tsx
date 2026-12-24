@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form"
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DetailPageSkeleton, NotFoundCard } from "@/components/ui/skeletons"
 import { useDelayedLoading } from "@/components/ui/use-delayed-loading"
@@ -201,10 +201,6 @@ export function OutletDetail({ outletId }: { outletId: number }) {
                           <SelectItem value="quick_order">Quick Order (No Login)</SelectItem>
                         </SelectContent>
                       </Select>
-                      <FormDescription>
-                        Customer Login requires phone OTP verification. Quick Order skips sign-in
-                        entirely, gated instead by the access checks below.
-                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -288,7 +284,6 @@ export function OutletDetail({ outletId }: { outletId: number }) {
                                 value={field.value ?? ""}
                                 onChange={(e) => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))}
                               />
-                              <FormDescription>e.g. 200 for roughly the restaurant&apos;s footprint</FormDescription>
                               <FormMessage />
                             </FormItem>
                           )}
@@ -304,9 +299,6 @@ export function OutletDetail({ outletId }: { outletId: number }) {
                           <FormItem>
                             <FormLabel>Allowed IP</FormLabel>
                             <FormControl {...field} value={field.value ?? ""} />
-                            <FormDescription>
-                              The restaurant&apos;s public-facing WAN IP, not a LAN address (e.g. not 192.168.x.x).
-                            </FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -320,7 +312,6 @@ export function OutletDetail({ outletId }: { outletId: number }) {
             <Card>
               <CardHeader><CardTitle>Bank payment QR</CardTitle></CardHeader>
               <CardContent className="space-y-3">
-                <p className="text-sm text-muted-foreground">This image appears on bills printed for this outlet.</p>
                 {form.watch("bankQrCodeUrl") && (
                   <img src={form.watch("bankQrCodeUrl")!} alt={`${outlet.name} bank QR code`} className="size-40 rounded border object-contain p-2" />
                 )}

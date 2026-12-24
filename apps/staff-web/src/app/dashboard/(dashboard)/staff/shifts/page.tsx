@@ -100,7 +100,7 @@ export default function ShiftsPage() {
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
           <ClockIcon className="size-8 text-muted-foreground" />
           <p className="text-sm font-medium">No shifts found</p>
-          <p className="text-sm text-muted-foreground">Create a shift to get started.</p>
+
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

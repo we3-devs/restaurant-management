@@ -307,12 +307,12 @@ function FoodItemInventory({ inventoryIngredientId }: { inventoryIngredientId: n
     <Card>
       <CardHeader><CardTitle className="flex items-center gap-2">Inventory availability <Badge variant={unavailable.length ? "destructive" : "secondary"}>{unavailable.length ? "unavailable" : "available"}</Badge></CardTitle></CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">Only direct-sale food items linked to an inventory ingredient are stock-controlled. Kitchen foods are not tracked here.</p>
+
         <Select value={warehouseId || (selectedWarehouseId ? String(selectedWarehouseId) : "")} onValueChange={(value) => setWarehouseId(value ?? "")}>
           <SelectTrigger className="w-full"><SelectValue placeholder="Select a warehouse" /></SelectTrigger>
           <SelectContent>{warehouses?.data.map((warehouse) => <SelectItem key={warehouse.id} value={String(warehouse.id)}>{warehouse.name}{warehouse.isDefault ? " (default)" : ""}</SelectItem>)}</SelectContent>
         </Select>
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading stock…</p> : rows.length === 0 ? <p className="text-sm text-muted-foreground">Kitchen food or no direct inventory item linked. This food item is not stock-controlled.</p> : <div className="space-y-2">
+        {isLoading ? <p className="text-sm text-muted-foreground">Loading stock…</p> : rows.length === 0 ? null : <div className="space-y-2">
           {rows.map(({ id, ingredientId, ingredient, unit, available }) => { const inStock = available > 0; return <div key={id} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"><span>{ingredient?.name ?? `Ingredient #${ingredientId}`} <span className="text-muted-foreground">· {unit?.shortName ?? unit?.name ?? "units"}</span></span><Badge variant={inStock ? "secondary" : "destructive"}>{inStock ? `${available} available` : "out of stock"}</Badge></div> })}
         </div>}
       </CardContent>

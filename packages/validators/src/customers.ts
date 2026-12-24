@@ -4,7 +4,7 @@ import { toTitleCase } from "./helpers"
 export const createCustomerSchema = z.object({
   outletId: z.number().int().positive().optional(),
   name: z.string().min(2, "Name must be at least 2 characters").transform(toTitleCase),
-  phone: z.string().trim().min(1, "Phone number is required"),
+  phone: z.string().trim().optional().or(z.literal("")),
   email: z.string().email("Enter a valid email address").optional().or(z.literal("")),
   address: z.string().optional(),
 })

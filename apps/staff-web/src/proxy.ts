@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/session"
 import { isAllowedTenantHost, tenantHeaders } from "@rms/auth/tenant"
 import { backendUrl, misconfiguredResponse, missingSettings } from "@rms/auth/config"
+import { publicRequestUrl } from "@/lib/public-request-url"
 
 // Routes that must be reachable without a (staff) session. /guest (QR
 // ordering, its own customer-JWT auth) moved to operational-web along with
@@ -78,6 +79,7 @@ async function refreshTokens(refreshToken: string, tenantSlug?: string | null): 
  * called from (dashboard)/layout.tsx.
  */
 export async function proxy(request: NextRequest) {
+  const publicUrl = publicRequestUrl(request)
   if (!isAllowedTenantHost(request.headers.get("host"), "staff")) {
     return new NextResponse("Unknown tenant host", { status: 421, headers: { "Cache-Control": "no-store" } })
   }
@@ -112,7 +114,7 @@ export async function proxy(request: NextRequest) {
   // the edge so they cannot persist in the address bar or be rendered into a
   // page after a native/old login form submission.
   if (isAuth && (request.nextUrl.searchParams.has("email") || request.nextUrl.searchParams.has("password"))) {
-    const cleanUrl = new URL(request.url)
+    const cleanUrl = publicUrl
     cleanUrl.search = ""
     return NextResponse.redirect(cleanUrl)
   }
@@ -121,7 +123,7 @@ export async function proxy(request: NextRequest) {
     // Tag the redirect so an unexpected logout explains itself: no auth
     // cookie arrived with this request at all. site says where the
     // navigation came from (same-origin, cross-site, none for typed/bookmarked).
-    const loginUrl = new URL("/login", request.url)
+    const loginUrl = new URL("/login", publicUrl)
     loginUrl.searchParams.set("reason", "no_session")
     const site = request.headers.get("sec-fetch-site")
     if (site) loginUrl.searchParams.set("site", site)
@@ -136,7 +138,7 @@ export async function proxy(request: NextRequest) {
   // expired, revoked, or left over from a different cookie domain; the real
   // session check happens in the protected layout and must be recoverable.
   if (hasSession && isAuth && pathname !== "/login") {
-    return NextResponse.redirect(new URL("/", request.url))
+    return NextResponse.redirect(new URL("/", publicUrl))
   }
 
   // Proactively refresh the access token here, before any Server Component

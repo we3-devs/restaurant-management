@@ -73,7 +73,6 @@ export default function StaffLandingPage() {
                 <div className="absolute right-4 top-4 size-9 rounded-full bg-primary/10" aria-hidden />
                 <p className="text-xs font-medium text-muted-foreground">{stat.label}</p>
                 <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{stat.value ?? "—"}</p>
-                <p className="mt-1 text-xs text-muted-foreground">At this outlet right now</p>
               </Card>
             ))}
           </div>
@@ -82,14 +81,13 @@ export default function StaffLandingPage() {
       {visibleItems.length === 0 ? (
         <Card className="rounded-2xl border-dashed p-6 text-center shadow-none">
           <p className="font-medium">No staff modules available</p>
-          <p className="mt-1 text-sm text-muted-foreground">Ask an admin to grant you a role with operational access.</p>
+
         </Card>
       ) : (
         <div className="space-y-3">
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="text-base font-semibold">Quick access</p>
-              <p className="text-sm text-muted-foreground">Jump into your service tools.</p>
             </div>
             <ArrowUpRightIcon className="size-5 text-muted-foreground" aria-hidden />
           </div>
@@ -104,7 +102,6 @@ export default function StaffLandingPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="font-medium leading-tight">{item.label}</p>
-                      <p className="mt-1 line-clamp-2 text-xs leading-snug text-muted-foreground">{item.description}</p>
                     </div>
                     <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                   </Card>

@@ -117,7 +117,6 @@ export default function AppearanceSettingsPage() {
                         value={field.value ?? ""}
                         onChange={field.onChange}
                         disabled={!canManage}
-                        hint="Shown in the sidebar and on the guest ordering app."
                       />
                       <FormMessage />
                     </FormItem>
@@ -133,7 +132,6 @@ export default function AppearanceSettingsPage() {
                         value={field.value ?? ""}
                         onChange={field.onChange}
                         disabled={!canManage}
-                        hint="Browser tab icon. A square PNG of 32×32 or larger works best."
                       />
                       <FormMessage />
                     </FormItem>
@@ -167,9 +165,6 @@ export default function AppearanceSettingsPage() {
                 />
                 <div className="col-span-2 border-t pt-3">
                   <p className="text-sm font-semibold">QR poster template</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Upload a 1200×1600 PNG template. QR posters will not render until a template is configured.
-                  </p>
                 </div>
                 <FormField
                   control={form.control}
@@ -181,7 +176,6 @@ export default function AppearanceSettingsPage() {
                         value={field.value ?? ""}
                         onChange={field.onChange}
                         disabled={!canManage}
-                        hint="Use a 1200×1600 PNG and leave a clear white area for the QR code."
                       />
                       <FormMessage />
                     </FormItem>

@@ -24,17 +24,16 @@ import { usePageTitle } from "@rms/ui/use-page-title"
 const CATEGORIES: {
   slug: string
   label: string
-  description: string
   icon: LucideIcon
   iconTone: string
 }[] = [
-  { slug: "business", label: "Business", description: "Identity, contact details and operating hours", icon: Building2Icon, iconTone: "bg-sky-500/15 text-sky-500" },
-  { slug: "pos", label: "Point of sale", description: "Receipts, numbering and payment defaults", icon: ReceiptTextIcon, iconTone: "bg-violet-500/15 text-violet-500" },
-  { slug: "kitchen", label: "Kitchen", description: "Ticket timing, routing and priorities", icon: ChefHatIcon, iconTone: "bg-orange-500/15 text-orange-500" },
-  { slug: "inventory", label: "Inventory", description: "Stock policy, reorder and costing rules", icon: BoxesIcon, iconTone: "bg-emerald-500/15 text-emerald-500" },
-  { slug: "reservation", label: "Reservations", description: "Booking windows, buffers and cancellations", icon: CalendarDaysIcon, iconTone: "bg-rose-500/15 text-rose-500" },
-  { slug: "loyalty", label: "Loyalty", description: "Points, redemption and bonus rules", icon: GiftIcon, iconTone: "bg-amber-500/15 text-amber-500" },
-  { slug: "appearance", label: "Appearance", description: "Branding, logo and receipt styling", icon: PaletteIcon, iconTone: "bg-fuchsia-500/15 text-fuchsia-500" },
+  { slug: "business", label: "Business", icon: Building2Icon, iconTone: "bg-sky-500/15 text-sky-500" },
+  { slug: "pos", label: "Point of sale", icon: ReceiptTextIcon, iconTone: "bg-violet-500/15 text-violet-500" },
+  { slug: "kitchen", label: "Kitchen", icon: ChefHatIcon, iconTone: "bg-orange-500/15 text-orange-500" },
+  { slug: "inventory", label: "Inventory", icon: BoxesIcon, iconTone: "bg-emerald-500/15 text-emerald-500" },
+  { slug: "reservation", label: "Reservations", icon: CalendarDaysIcon, iconTone: "bg-rose-500/15 text-rose-500" },
+  { slug: "loyalty", label: "Loyalty", icon: GiftIcon, iconTone: "bg-amber-500/15 text-amber-500" },
+  { slug: "appearance", label: "Appearance", icon: PaletteIcon, iconTone: "bg-fuchsia-500/15 text-fuchsia-500" },
 ]
 
 export default function SettingsPage() {
@@ -51,10 +50,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-7">
-      <div className="flex items-end justify-between gap-4">
-        <div><h2 className="text-lg font-semibold tracking-tight">Configuration areas</h2><p className="mt-1 text-sm text-muted-foreground">Choose a section to manage its defaults.</p></div>
-        <span className="hidden text-xs text-muted-foreground sm:block">Changes apply across your workspace</span>
-      </div>
+      <h2 className="text-lg font-semibold tracking-tight">Configuration areas</h2>
 
       {showSkeleton ? (
         <CardGridSkeleton count={7} className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" />
@@ -69,7 +65,6 @@ export default function SettingsPage() {
                 </div>
                 <div className="mt-auto space-y-1.5 pt-8">
                   <h3 className="text-base font-semibold tracking-tight">{category.label}</h3>
-                  <p className="text-sm leading-5 text-muted-foreground">{category.description}</p>
                 </div>
               </div>
             </Link>

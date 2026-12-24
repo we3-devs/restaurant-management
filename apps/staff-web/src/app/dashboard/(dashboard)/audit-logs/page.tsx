@@ -213,7 +213,7 @@ export default function AuditLogsPage() {
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
           <ScrollTextIcon className="size-8 text-muted-foreground" />
           <p className="text-sm font-medium">No audit logs found</p>
-          <p className="text-sm text-muted-foreground">Try widening the date range or filters.</p>
+
         </div>
       ) : (
         <div className={isPlaceholderData ? "opacity-60 transition-opacity" : undefined}>
