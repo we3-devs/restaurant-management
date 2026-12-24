@@ -38,7 +38,44 @@ export class CashRegisterService {
   }
 
   async listExpenses(outletId: number, date: string) {
-    return this.expenses.find({ where: { outletId, expenseDate: date }, order: { createdAt: 'DESC' } });
+    const business = await this.settings.getBusinessSettings();
+    const timezone = typeof business.timezone === 'string' && business.timezone
+      ? business.timezone
+      : DEFAULT_BUSINESS_TIMEZONE;
+    const { from, to } = businessDateRange(date, date, timezone);
+    const [expenses, refunds] = await Promise.all([
+      this.expenses.find({ where: { outletId, expenseDate: date }, order: { createdAt: 'DESC' } }),
+      this.payments.createQueryBuilder('payment')
+        .innerJoin('orders', 'order', '"order".id = payment.order_id')
+        .select('payment.id', 'id')
+        .addSelect('payment.payment_number', 'paymentNumber')
+        .addSelect('payment.order_id', 'orderId')
+        .addSelect('"order".order_number', 'orderNumber')
+        .addSelect('payment.amount', 'amount')
+        .addSelect('payment.method', 'method')
+        .addSelect('COALESCE(payment.paid_at, payment.created_at)', 'createdAt')
+        .where('payment.outlet_id = :outletId', { outletId })
+        .andWhere("payment.type = 'refund'")
+        .andWhere("payment.status = 'completed'")
+        .andWhere('COALESCE(payment.paid_at, payment.created_at) BETWEEN :from AND :to', { from, to })
+        .getRawMany<{ id: number; paymentNumber: string; orderId: number; orderNumber: string; amount: string; method: string; createdAt: Date }>(),
+    ]);
+    return [
+      ...expenses.map((expense) => ({ ...expense, kind: 'expense' as const, orderId: null, orderNumber: null })),
+      ...refunds.map((refund) => ({
+        id: `refund-${refund.id}`,
+        outletId,
+        expenseDate: date,
+        category: 'Order refund',
+        description: `Order ${refund.orderNumber} · ${refund.paymentNumber}`,
+        amount: Number(refund.amount),
+        method: refund.method,
+        createdAt: refund.createdAt,
+        kind: 'refund' as const,
+        orderId: Number(refund.orderId),
+        orderNumber: refund.orderNumber,
+      })),
+    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
   async getToday(outletId: number) {
