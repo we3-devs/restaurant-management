@@ -131,10 +131,12 @@ export class CustomersService {
   }
 
   async create(dto: CreateCustomerDto, outletId?: number): Promise<CustomerResponseDto> {
-    const phone = normalizeNepalPhone(dto.phone);
-    const existing = await this.customersRepository.findOne({
-      where: phone ? { phone } : { email: dto.email },
-    });
+    const phone = dto.phone ? normalizeNepalPhone(dto.phone) : null;
+    const existing = phone
+      ? await this.customersRepository.findOne({ where: { phone } })
+      : dto.email
+        ? await this.customersRepository.findOne({ where: { email: dto.email } })
+        : null;
     if (existing) {
       if (outletId !== undefined) await this.upsertVisit(existing.id, outletId);
       return this.toResponse(existing);

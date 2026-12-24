@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
-import { ClockIcon, UsersIcon } from "lucide-react"
+import { ClockIcon, MinusIcon, PlusIcon, SearchIcon, UsersIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { useCurrentUser } from "@rms/auth/current-user-context"
@@ -21,15 +21,17 @@ import { Input } from "@rms/ui/input"
 import { Label } from "@rms/ui/label"
 import { Separator } from "@rms/ui/separator"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rms/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@rms/ui/popover"
 import { apiClient } from "@rms/api-client/client"
 import { queryKeys } from "@rms/api-client/query-keys"
-import { useCustomers } from "@rms/api-client/hooks/use-customers"
+import { useCreateCustomer, useCustomers } from "@rms/api-client/hooks/use-customers"
 import { useDiningTables, type DiningTable } from "@rms/api-client/hooks/use-dining-tables"
 import { useOrders } from "@rms/api-client/hooks/use-orders"
 import { useCreateReservation, type Reservation } from "@rms/api-client/hooks/use-reservations"
 import {
   useEndTableSession,
   useMergeTableSession,
+  useSetTableSessionGuestCount,
   useSetTableSessionCustomer,
   useTableSessions,
   useTransferTableSession,
@@ -78,6 +80,7 @@ export function TableActionsDialog({
   const activeSession = sessions?.data.find((session) =>
     session.diningTableId === table.id || session.mergedDiningTableIds?.includes(table.id),
   )
+  const updateGuestCount = useSetTableSessionGuestCount(activeSession?.id ?? 0)
   const { data: orders } = useOrders({
     tableSessionId: activeSession?.id,
     limit: 1,
@@ -110,13 +113,22 @@ export function TableActionsDialog({
   const setSessionCustomer = useSetTableSessionCustomer(activeSession?.id ?? 0)
   const [showCustomerPicker, setShowCustomerPicker] = useState(false)
   const [sessionCustomerId, setSessionCustomerId] = useState("")
+  const [sessionCustomerSearch, setSessionCustomerSearch] = useState("")
+  const [showCreateCustomer, setShowCreateCustomer] = useState(false)
+  const [newCustomerName, setNewCustomerName] = useState("")
+  const [newCustomerPhone, setNewCustomerPhone] = useState("")
+  const [newCustomerEmail, setNewCustomerEmail] = useState("")
+  const createCustomer = useCreateCustomer()
+  const { data: searchedCustomers, isLoading: isSearchingCustomers } = useCustomers(
+    { search: sessionCustomerSearch || undefined, limit: 50 },
+    { enabled: showCustomerPicker },
+  )
   const [showCheckout, setShowCheckout] = useState(false)
 
   const queryClient = useQueryClient()
   const [showReserve, setShowReserve] = useState(false)
-  // Shared by the customer-picker and reserve panels — only needed once one
-  // of them is open, not on every dialog open.
-  const { data: customers } = useCustomers({ limit: 100 }, { enabled: showCustomerPicker || showReserve })
+  // Reservation assignment uses this unfiltered list only while its panel is open.
+  const { data: customers } = useCustomers({ limit: 100 }, { enabled: showReserve })
   const createReservation = useCreateReservation()
   const [showQr, setShowQr] = useState(false)
   const [reserveCustomerId, setReserveCustomerId] = useState("")
@@ -198,6 +210,30 @@ export function TableActionsDialog({
     }
   }
 
+  async function handleCreateAndAddCustomer() {
+    if (newCustomerName.trim().length < 2) {
+      toast.error("Customer name must be at least 2 characters")
+      return
+    }
+    try {
+      const customer = await createCustomer.mutateAsync({
+        outletId: table.outletId,
+        name: newCustomerName.trim(),
+        phone: newCustomerPhone.trim() || undefined,
+        email: newCustomerEmail.trim() || undefined,
+      })
+      await setSessionCustomer.mutateAsync(customer.id)
+      toast.success(`${customer.name} added to table`)
+      setShowCustomerPicker(false)
+      setShowCreateCustomer(false)
+      setNewCustomerName("")
+      setNewCustomerPhone("")
+      setNewCustomerEmail("")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to create customer")
+    }
+  }
+
   const guestUrl = (() => {
     if (!table.code || typeof window === "undefined") return null
     const tenant = resolveTenantHost(window.location.host)
@@ -252,11 +288,11 @@ export function TableActionsDialog({
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-sm">
-              <div className="flex items-center gap-2 rounded-lg border border-input px-3 py-2">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-input px-2 py-2">
                 <UsersIcon className="size-4 shrink-0 text-muted-foreground" />
-                <span>
-                  {activeSession.guestCount} of {table.capacity} seat{table.capacity === 1 ? "" : "s"}
-                </span>
+                <button type="button" aria-label="Decrease guest count" disabled={activeSession.guestCount <= 1 || updateGuestCount.isPending} onClick={() => updateGuestCount.mutate(activeSession.guestCount - 1)} className="flex size-8 items-center justify-center rounded-md hover:bg-muted disabled:opacity-40"><MinusIcon className="size-4" /></button>
+                <span className="min-w-8 text-center tabular-nums">{activeSession.guestCount}/{table.capacity}</span>
+                <button type="button" aria-label="Increase guest count" disabled={updateGuestCount.isPending} onClick={() => updateGuestCount.mutate(activeSession.guestCount + 1)} className="flex size-8 items-center justify-center rounded-md hover:bg-muted"><PlusIcon className="size-4" /></button>
               </div>
               {formatSeatedFor(activeSession.startedAt) && (
                 <div className="flex items-center gap-2 rounded-lg border border-input px-3 py-2">
@@ -354,39 +390,49 @@ export function TableActionsDialog({
                 {/* Customer of record — assign or correct who the table is seated under. */}
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-muted-foreground">Customer</p>
-                  {showCustomerPicker ? (
-                    <div className="space-y-2">
-                      <Select value={sessionCustomerId} onValueChange={(value) => setSessionCustomerId(value ?? "")}>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select a customer" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {customers?.data.map((customer) => (
-                            <SelectItem key={customer.id} value={String(customer.id)}>
-                              {customer.name}
-                              {customer.phone ? ` — ${customer.phone}` : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          onClick={handleSetCustomer}
-                          disabled={!sessionCustomerId || setSessionCustomer.isPending}
-                        >
-                          {setSessionCustomer.isPending ? "Saving..." : "Save"}
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setShowCustomerPicker(false)}>
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <Button variant="outline" size="sm" onClick={() => setShowCustomerPicker(true)}>
-                      {activeSession.customer ? "Change customer" : "Assign customer"}
-                    </Button>
-                  )}
+                  <Popover open={showCustomerPicker} onOpenChange={setShowCustomerPicker}>
+                    <PopoverTrigger render={<Button variant="outline" size="sm">{activeSession.customer ? "Change customer" : "Add customer"}</Button>} />
+                    <PopoverContent align="start" className="w-[min(22rem,calc(100vw-3rem))] space-y-2 p-2">
+                      {showCreateCustomer ? (
+                        <div className="space-y-2">
+                          <p className="px-1 text-sm font-medium">Create customer</p>
+                          <Input autoFocus value={newCustomerName} onChange={(event) => setNewCustomerName(event.target.value)} placeholder="Name" />
+                          <Input type="tel" value={newCustomerPhone} onChange={(event) => setNewCustomerPhone(event.target.value)} placeholder="Phone number (optional)" />
+                          <Input type="email" value={newCustomerEmail} onChange={(event) => setNewCustomerEmail(event.target.value)} placeholder="Email (optional)" />
+                          <div className="flex gap-2">
+                            <Button size="sm" onClick={handleCreateAndAddCustomer} disabled={createCustomer.isPending || setSessionCustomer.isPending}>
+                              {createCustomer.isPending || setSessionCustomer.isPending ? "Creating..." : "Create and add"}
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => setShowCreateCustomer(false)}>Back to search</Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="relative">
+                            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                            <Input autoFocus value={sessionCustomerSearch} onChange={(event) => setSessionCustomerSearch(event.target.value)} placeholder="Search name, phone, or email..." className="pl-8" />
+                          </div>
+                          <div className="max-h-52 overflow-y-auto">
+                            {searchedCustomers?.data.map((customer) => (
+                              <button key={customer.id} type="button" onClick={() => setSessionCustomerId(String(customer.id))} className={`flex w-full flex-col rounded-md px-2 py-2 text-left text-sm hover:bg-muted ${sessionCustomerId === String(customer.id) ? "bg-muted" : ""}`}>
+                                <span>{customer.name}</span>
+                                {customer.phone && <span className="text-xs text-muted-foreground">{customer.phone}</span>}
+                              </button>
+                            ))}
+                            {!isSearchingCustomers && searchedCustomers?.data.length === 0 && <p className="px-2 py-4 text-center text-xs text-muted-foreground">No customers found.</p>}
+                          </div>
+                          <div className="flex flex-wrap gap-2 border-t pt-2">
+                            <Button size="sm" onClick={handleSetCustomer} disabled={!sessionCustomerId || setSessionCustomer.isPending}>
+                              {setSessionCustomer.isPending ? "Adding..." : "Add selected"}
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setShowCreateCustomer(true)}>
+                              <PlusIcon className="size-4" /> Create customer
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </PopoverContent>
+                  </Popover>
                 </div>
 
                 {/* Payment — cashier takes payment for the table's order without leaving the floor view. */}
