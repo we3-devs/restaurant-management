@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
  * prefixes: the URL parser drops tabs/newlines and treats "\\" like "/", so
  * e.g. "/%09/evil.com" passes a prefix check yet resolves off-site.
  */
-function safeReturnPath(value: string | null, base: string): string {
+function safeReturnPath(value: string | null, base: string | URL): string {
   const fallback = new URL("/", base)
   if (!value?.startsWith("/")) return "/"
   let url: URL
