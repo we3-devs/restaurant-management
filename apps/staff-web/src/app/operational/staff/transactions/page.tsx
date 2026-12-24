@@ -9,7 +9,6 @@ import { DataTablePagination } from "@/components/data-table-pagination"
 import { useDailyCashTransactions } from "@rms/api-client/hooks/use-cash-register"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
 import { useCreateExpense, useExpenses } from "@rms/api-client/hooks/use-expenses"
-import Link from "next/link"
 
 const PAGE_SIZE = 30
 const METHODS = [
@@ -65,8 +64,9 @@ export default function StaffTransactionsPage() {
     limit: 1,
   })
   const expenses = useExpenses(outletId, date)
-  const expenseTotal = (expenses.data ?? []).filter((item) => item.kind !== "refund").reduce((sum, item) => sum + Number(item.amount), 0)
-  const cashExpenseTotal = (expenses.data ?? []).filter((item) => item.kind !== "refund" && item.method === "cash").reduce((sum, item) => sum + Number(item.amount), 0)
+  const regularExpenses = (expenses.data ?? []).filter((item) => item.kind !== "refund")
+  const expenseTotal = regularExpenses.reduce((sum, item) => sum + Number(item.amount), 0)
+  const cashExpenseTotal = regularExpenses.filter((item) => item.method === "cash").reduce((sum, item) => sum + Number(item.amount), 0)
   const createExpense = useCreateExpense(outletId ?? 0)
   const [showExpenseForm, setShowExpenseForm] = useState(false)
   const [category, setCategory] = useState("")
@@ -126,10 +126,10 @@ export default function StaffTransactionsPage() {
         {createExpense.isError && <p className="text-sm text-destructive sm:col-span-2 lg:col-span-5">Could not save expense.</p>}
       </form>}
 
-      <section className="shrink-0 rounded-lg border bg-card">
+      {(expenses.isLoading || regularExpenses.length > 0) && <section className="shrink-0 rounded-lg border bg-card">
         <div className="flex items-center justify-between border-b px-3 py-2"><h2 className="font-semibold">Expenses</h2><span className="text-sm text-muted-foreground">{money(expenseTotal)}</span></div>
-        {expenses.isLoading ? <p className="p-3 text-sm text-muted-foreground">Loading expenses…</p> : !expenses.data?.length ? <p className="p-3 text-sm text-muted-foreground">No expenses for this day.</p> : <div className="max-h-40 overflow-auto">{expenses.data.map((expense) => <div key={`${expense.kind ?? "expense"}-${expense.id}`} className="flex items-center justify-between gap-3 border-b px-3 py-2 text-sm last:border-0"><span className="min-w-0"><strong>{expense.category}</strong><span className="ml-2 text-muted-foreground">{expense.description}</span>{expense.kind === "refund" && expense.orderId != null && <Link className="ml-2 text-primary underline" href={`/operational/orders/${expense.orderId}`}>View order</Link>}</span><strong className="shrink-0">{expense.kind === "refund" ? "−" : ""}{money(expense.amount)}</strong></div>)}</div>}
-      </section>
+        {expenses.isLoading ? <p className="p-3 text-sm text-muted-foreground">Loading expenses…</p> : <div className="max-h-40 overflow-auto">{regularExpenses.map((expense) => <div key={expense.id} className="flex items-center justify-between gap-3 border-b px-3 py-2 text-sm last:border-0"><span className="min-w-0"><strong>{expense.category}</strong><span className="ml-2 text-muted-foreground">{expense.description}</span></span><strong className="shrink-0 font-semibold text-destructive">−{money(expense.amount)}</strong></div>)}</div>}
+      </section>}
 
       <div className="thin-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border">
         {!outletId ? (
@@ -153,16 +153,17 @@ export default function StaffTransactionsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.data.map((transaction) => (
-                <TableRow key={transaction.id} className="text-sm">
+              {data.data.map((transaction) => {
+                const isRefund = transaction.type === "refund"
+                return <TableRow key={transaction.id} className={`text-sm ${isRefund ? "bg-destructive/[0.04]" : "bg-emerald-500/[0.04]"}`}>
                   <TableCell>{new Date(transaction.paidAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</TableCell>
                   <TableCell className="font-medium">{transaction.paymentNumber}</TableCell>
                   <TableCell>{transaction.orderNumber}</TableCell>
-                  <TableCell className="capitalize">{transaction.type}</TableCell>
+                  <TableCell><span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${isRefund ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"}`}>{isRefund ? "Refund" : "Payment"}</span></TableCell>
                   <TableCell>{transaction.method === "online" ? "QR / Online" : <span className="capitalize">{transaction.method}</span>}</TableCell>
-                  <TableCell className="text-right font-bold">{money(transaction.amount)}</TableCell>
+                  <TableCell className={`text-right font-bold ${isRefund ? "text-destructive" : "text-emerald-700 dark:text-emerald-400"}`}>{isRefund ? "−" : "+"}{money(transaction.amount)}</TableCell>
                 </TableRow>
-              ))}
+              })}
             </TableBody>
           </Table>
         )}
