@@ -2,11 +2,12 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { MoreVerticalIcon } from "lucide-react"
+import { MinusIcon, MoreVerticalIcon, PlusIcon } from "lucide-react"
 
 import { cn } from "@rms/ui/cn"
 import { useCurrentUser } from "@rms/auth/current-user-context"
 import type { DiningTable } from "@rms/api-client/hooks/use-dining-tables"
+import { useSetTableSessionGuestCount, type TableSession } from "@rms/api-client/hooks/use-table-sessions"
 import { TableActionsDialog } from "./table-actions-dialog"
 
 const STATUS_STYLES: Record<string, string> = {
@@ -19,12 +20,12 @@ const STATUS_STYLES: Record<string, string> = {
 
 export function TableCard({
   table,
-  customerName,
+  activeSession,
   arrivingAt,
   basePath = "/operational/pos",
 }: {
   table: DiningTable
-  customerName?: string
+  activeSession?: TableSession
   arrivingAt?: string
   /** Where tapping the card navigates for order-taking — desktop POS by default, staff mobile passes its own route. */
   basePath?: string
@@ -32,6 +33,8 @@ export function TableCard({
   const router = useRouter()
   const user = useCurrentUser()
   const [open, setOpen] = useState(false)
+  const guestCountMutation = useSetTableSessionGuestCount(activeSession?.id ?? 0)
+  const customerName = activeSession?.customer?.name ?? activeSession?.customers?.map((customer) => customer.name).filter(Boolean).join(", ")
 
   // Waiters have nothing to do on a free table beyond tapping it to seat a
   // walk-in — reserving/QR/start-sale are cashier/manager tools, so skip the
@@ -50,16 +53,30 @@ export function TableCard({
             router.push(`${basePath}?tableId=${table.id}&startSaleKey=${Date.now()}`)
           }}
           className={cn(
-            "flex w-full flex-col items-center justify-center gap-0.5 rounded-lg border-2 p-2 text-center transition-colors hover:opacity-80 sm:gap-1 sm:p-4",
+            "flex min-h-32 w-full flex-col items-center justify-center gap-0.5 rounded-lg border-2 p-2 text-center transition-colors hover:opacity-80 sm:min-h-36 sm:gap-1 sm:p-4",
             STATUS_STYLES[table.status] ?? STATUS_STYLES.available,
           )}
         >
           <span className="text-xs font-semibold sm:text-sm">{table.name}</span>
-          <span className="text-[10px] capitalize sm:text-xs">
-            {table.status === "occupied" && customerName ? `occupied · ${customerName}` : table.status}
-          </span>
-          <span className="text-[10px] opacity-75 sm:text-xs">seats {table.capacity}</span>
+          <span className="text-[10px] capitalize sm:text-xs">{table.status}</span>
+          {table.status === "occupied" && activeSession ? (
+            <>
+              <span className="max-w-full break-words text-[10px] sm:text-xs">{customerName || "Walk-in"}</span>
+              <span className="text-[10px] sm:text-xs">Guests: {activeSession.guestCount}</span>
+            </>
+          ) : null}
+          <span className="text-[10px] opacity-75 sm:text-xs">Seats: {table.capacity}</span>
         </button>
+        {table.status === "occupied" && activeSession && (
+          <div className="absolute right-1 bottom-1 left-1 flex items-center justify-center gap-1">
+            <button type="button" aria-label="Decrease guest count" disabled={activeSession.guestCount <= 1 || guestCountMutation.isPending} onClick={(event) => { event.stopPropagation(); guestCountMutation.mutate(activeSession.guestCount - 1) }} className="flex size-5 items-center justify-center rounded bg-background/80 disabled:opacity-40">
+              <MinusIcon className="size-3" />
+            </button>
+            <button type="button" aria-label="Increase guest count" disabled={guestCountMutation.isPending} onClick={(event) => { event.stopPropagation(); guestCountMutation.mutate(activeSession.guestCount + 1) }} className="flex size-5 items-center justify-center rounded bg-background/80">
+              <PlusIcon className="size-3" />
+            </button>
+          </div>
+        )}
         {arrivingAt && (
           <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full border border-amber-500/50 bg-amber-500 px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-white shadow-sm">
             Arriving {new Date(arrivingAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}

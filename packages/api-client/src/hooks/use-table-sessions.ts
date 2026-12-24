@@ -300,6 +300,21 @@ export function useSetTableSessionCustomer(id: number) {
   })
 }
 
+export function useSetTableSessionGuestCount(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (guestCount: number) =>
+      apiClient<TableSession>(`/table-sessions/${id}/guest-count`, {
+        method: "POST",
+        body: JSON.stringify({ guestCount }),
+      }),
+    onSuccess: (session) => {
+      queryClient.setQueryData(queryKeys.tableSessions.detail(id), session)
+      queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.lists() })
+    },
+  })
+}
+
 export function useTableSessionCustomers(id: number) {
   return useQuery({
     queryKey: [...queryKeys.tableSessions.detail(id), "customers"],

@@ -159,6 +159,15 @@ export class TableSessionsService {
     };
   }
 
+  async setGuestCount(id: number, guestCount: number): Promise<TableSession> {
+    const session = await this.findOne(id);
+    if (!OPEN_SESSION_STATUSES.includes(session.status)) {
+      throw new BadRequestException('Guest count can only be changed for an open table session');
+    }
+    session.guestCount = guestCount;
+    return this.tableSessionsRepository.save(session);
+  }
+
   /**
    * Trims each session's loaded `customer` relation down to what a floor
    * board should show (name/phone/loyalty tier, not addresses/allergies/etc)

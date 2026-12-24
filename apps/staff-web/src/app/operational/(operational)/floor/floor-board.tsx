@@ -10,6 +10,7 @@ import { useDiningTables } from "@rms/api-client/hooks/use-dining-tables"
 import { useReservations, useReservationTablesBatch } from "@rms/api-client/hooks/use-reservations"
 import { useTableSessions } from "@rms/api-client/hooks/use-table-sessions"
 import { TableCard } from "./table-card"
+import type { TableSession } from "@rms/api-client/hooks/use-table-sessions"
 import type { DiningTable } from "@rms/api-client/hooks/use-dining-tables"
 
 // How far ahead a reservation starts showing on its table's card, and how
@@ -79,15 +80,11 @@ export function FloorBoard({
   // one GET /dining-tables per area on every floor-board load.
   const { data: allTables } = useDiningTables({ outletId, limit: 500 })
   const { data: activeSessions } = useTableSessions({ outletId, status: "active", limit: 500 })
-  const customerNameByTable = useMemo(() => {
-    const map = new Map<number, string>()
+  const activeSessionByTable = useMemo(() => {
+    const map = new Map<number, TableSession>()
     for (const session of activeSessions?.data ?? []) {
-      const names = session.customers?.map((customer) => customer.name).filter(Boolean) ?? []
-      const customerName = session.customer?.name ?? names.join(", ")
-      if (customerName) {
-        map.set(session.diningTableId, customerName)
-        for (const tableId of session.mergedDiningTableIds ?? []) map.set(tableId, customerName)
-      }
+      map.set(session.diningTableId, session)
+      for (const tableId of session.mergedDiningTableIds ?? []) map.set(tableId, session)
     }
     return map
   }, [activeSessions])
@@ -131,7 +128,7 @@ export function FloorBoard({
           key={area.id}
           areaName={area.name}
           tables={tablesByArea.get(area.id) ?? []}
-          customerNameByTable={customerNameByTable}
+          activeSessionByTable={activeSessionByTable}
           arrivingSoonByTable={arrivingSoonByTable}
           basePath={basePath}
         />
@@ -143,13 +140,13 @@ export function FloorBoard({
 function AreaSection({
   areaName,
   tables,
-  customerNameByTable,
+  activeSessionByTable,
   arrivingSoonByTable,
   basePath,
 }: {
   areaName: string
   tables: DiningTable[]
-  customerNameByTable: Map<number, string>
+  activeSessionByTable: Map<number, TableSession>
   arrivingSoonByTable: Map<number, string>
   basePath?: string
 }) {
@@ -161,13 +158,13 @@ function AreaSection({
       </div>
       <div className="grid grid-cols-2 gap-3 sm:hidden">
         {tables.map((table) => (
-          <TableCard key={table.id} table={table} customerName={customerNameByTable.get(table.id)} arrivingAt={arrivingSoonByTable.get(table.id)} basePath={basePath} />
+          <TableCard key={table.id} table={table} activeSession={activeSessionByTable.get(table.id)} arrivingAt={arrivingSoonByTable.get(table.id)} basePath={basePath} />
         ))}
         {tables.length === 0 && <p className="col-span-2 py-8 text-center text-sm text-muted-foreground">No tables in this area yet.</p>}
       </div>
       <div className="relative hidden h-[340px] overflow-hidden rounded-xl border bg-muted/20 [background-image:linear-gradient(to_right,hsl(var(--border)/.35)_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--border)/.35)_1px,transparent_1px)] [background-size:32px_32px] sm:block">
         {tables.map((table, index) => (
-          <MapTable key={table.id} table={table} index={index} customerName={customerNameByTable.get(table.id)} arrivingAt={arrivingSoonByTable.get(table.id)} basePath={basePath} />
+          <MapTable key={table.id} table={table} index={index} activeSession={activeSessionByTable.get(table.id)} arrivingAt={arrivingSoonByTable.get(table.id)} basePath={basePath} />
         ))}
         {tables.length === 0 && <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">No tables in this area yet.</p>}
       </div>
@@ -180,11 +177,11 @@ function getPosition(index: number, position?: { x: number; y: number }) {
   return { x: 12 + (index % 4) * 23, y: 18 + Math.floor(index / 4) * 30 }
 }
 
-function MapTable({ table, index, customerName, arrivingAt, basePath }: { table: DiningTable; index: number; customerName?: string; arrivingAt?: string; basePath?: string }) {
+function MapTable({ table, index, activeSession, arrivingAt, basePath }: { table: DiningTable; index: number; activeSession?: TableSession; arrivingAt?: string; basePath?: string }) {
   const point = getPosition(index, { x: table.positionX, y: table.positionY })
   return (
-    <div className="absolute w-20 -translate-x-1/2 -translate-y-1/2 sm:w-28" style={{ left: `${point.x}%`, top: `${point.y}%` }}>
-      <TableCard table={table} customerName={customerName} arrivingAt={arrivingAt} basePath={basePath} />
+    <div className="absolute w-fit min-w-20 max-w-40 -translate-x-1/2 -translate-y-1/2 sm:min-w-28 sm:max-w-52" style={{ left: `${point.x}%`, top: `${point.y}%` }}>
+      <TableCard table={table} activeSession={activeSession} arrivingAt={arrivingAt} basePath={basePath} />
     </div>
   )
 }
