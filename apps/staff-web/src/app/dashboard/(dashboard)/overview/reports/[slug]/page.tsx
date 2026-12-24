@@ -11,5 +11,5 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
 
   // key={slug} so switching reports remounts rather than carrying the
   // previous report's search term and page number into the new one.
-  return <ReportView key={slug} slug={entry.definition.slug} label={entry.definition.label} description={entry.definition.description} />
+  return <ReportView key={slug} slug={entry.definition.slug} label={entry.definition.label} />
 }

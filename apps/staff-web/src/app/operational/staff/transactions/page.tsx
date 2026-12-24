@@ -87,7 +87,6 @@ export default function StaffTransactionsPage() {
           <Button size="sm" onClick={() => setShowExpenseForm((open) => !open)}>Add expense</Button>
           {date === today && !isLoading && data?.openingBalance == null && <Button size="sm" onClick={() => window.dispatchEvent(new Event("open-opening-balance"))}>Set opening balance</Button>}
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">Each payment and refund is separate. Business day rolls over at 1:00 AM.</p>
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2">

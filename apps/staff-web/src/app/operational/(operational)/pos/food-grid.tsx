@@ -247,7 +247,7 @@ export function FoodGrid({ categoryId, onCategoryChange }: { categoryId: number 
                       )}
                       <div className="mt-auto flex items-center justify-between pt-1">
                         {variantsForFood(food).length > 1 ? (
-                          <span className="text-xs text-muted-foreground">Choose variant</span>
+
                         ) : (
                           <span className="text-sm font-medium">{variantsForFood(food)[0]?.price ?? "—"}</span>
                         )}

@@ -11,7 +11,6 @@ export default function FloorPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-semibold">Floor</h1>
-          <p className="text-sm text-muted-foreground">See your dining room at a glance</p>
         </div>
       </div>
 

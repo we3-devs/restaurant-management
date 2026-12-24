@@ -207,7 +207,7 @@ export default function StockTrackingPage() {
       </div>
 
       {!canEdit && (
-        <p className="text-sm text-muted-foreground">You can view stock tracking, but changing it needs the foods and ingredients manage permissions.</p>
+
       )}
 
       {showSkeleton ? (

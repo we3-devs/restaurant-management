@@ -54,7 +54,7 @@ export default function FloorPlanPage() {
       </div>
 
       {isLoading && <div className="h-80 animate-pulse rounded-xl border bg-muted/30" />}
-      {!isLoading && (areas?.data.length ?? 0) === 0 && <p className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">Create a dining area first, then place its tables here.</p>}
+      {!isLoading && (areas?.data.length ?? 0) === 0 && <p className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">No dining areas.</p>}
       <div className="space-y-5">
         {areas?.data.map((area) => <AreaMap key={area.id} outletId={outletId} area={area} arrangeMode={arrangeMode} positions={positions} onPositionChange={(tableId, point) => setPositions((current) => ({ ...current, [tableId]: point }))} />)}
       </div>

@@ -198,9 +198,6 @@ export function CreateEmployeeDialog() {
                       <SelectItem value="existing">Link an existing account</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">
-                    What they can do once signed in comes from their position, not this.
-                  </p>
                   <FormMessage />
                 </FormItem>
               )}
@@ -213,7 +210,6 @@ export function CreateEmployeeDialog() {
                   <FormItem className="col-span-2">
                     <FormLabel>Login password</FormLabel>
                     <FormControl type="password" {...field} />
-                    <p className="text-xs text-muted-foreground">Uses the email above as the login username.</p>
                     <FormMessage />
                   </FormItem>
                 )}

@@ -215,7 +215,7 @@ export default function SupplierPaymentsPage() {
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
           <WalletIcon className="size-8 text-muted-foreground" />
           <p className="text-sm font-medium">No supplier payments found</p>
-          <p className="text-sm text-muted-foreground">Record a payment to get started.</p>
+
         </div>
       ) : (
         <div className={isPlaceholderData ? "opacity-60 transition-opacity" : undefined}>

@@ -39,7 +39,6 @@ export default function AnalyticsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Analytics</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Business intelligence and performance insights for the selected period.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-card/70 p-2 shadow-sm">
           <DateRangeFilter compact value={range} onChange={setRange} />
@@ -140,14 +139,11 @@ function AnalyticsContent({ data }: { data: NonNullable<ReturnType<typeof useAna
   )
 }
 
-function Panel({ title, subtitle, action, className = "", children }: { title: string; subtitle?: string; action?: ReactNode; className?: string; children: ReactNode }) {
+function Panel({ title, action, className = "", children }: { title: string; subtitle?: string; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <div className={className}>
       <div className="analytics-panel-heading flex items-start justify-between gap-3">
-        <div>
-          <h3>{title}</h3>
-          {subtitle && <p>{subtitle}</p>}
-        </div>
+        <h3>{title}</h3>
         {action}
       </div>
       {children}

@@ -17,7 +17,7 @@ export default function AssetsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div><h1 className="text-lg font-semibold">Organization assets</h1><p className="text-sm text-muted-foreground">View the assets registered for this organization.</p></div>
+        <div><h1 className="text-lg font-semibold">Organization assets</h1></div>
         <Button render={<Link href="/dashboard/overview/assets/add" />}><Plus /> Add assets</Button>
       </div>
       <Card><CardHeader><CardTitle>Asset list</CardTitle></CardHeader><CardContent className="overflow-x-auto">

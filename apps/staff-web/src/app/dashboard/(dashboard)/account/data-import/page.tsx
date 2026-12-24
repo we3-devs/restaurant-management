@@ -32,7 +32,6 @@ export default function DataImportPage() {
         {dataImportDomainConfigs.map((config) => (
           <TabsContent key={config.domain} value={config.domain} className="space-y-4">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">Import {config.label.toLowerCase()} from a spreadsheet.</p>
               <div className="flex items-center gap-2">
                 <a href={exportDataUrl(config.domain)} download className={buttonVariants({ variant: "outline" })}>
                   Export {config.label.toLowerCase()}

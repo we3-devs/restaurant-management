@@ -171,9 +171,7 @@ export default function CustomersPage() {
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
           <UsersIcon className="size-8 text-muted-foreground" />
           <p className="text-sm font-medium">No customers found</p>
-          <p className="text-sm text-muted-foreground">
-            {debouncedSearch ? "Try a different search." : "Create your first customer to get started."}
-          </p>
+
         </div>
       ) : (
         <div className={isPlaceholderData ? "opacity-60 transition-opacity" : undefined}>

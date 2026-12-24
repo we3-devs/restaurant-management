@@ -85,7 +85,7 @@ export default function PositionsPage() {
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
           <BriefcaseIcon className="size-8 text-muted-foreground" />
           <p className="text-sm font-medium">No positions found</p>
-          <p className="text-sm text-muted-foreground">Create a position to get started.</p>
+
         </div>
       ) : (
         <Table>

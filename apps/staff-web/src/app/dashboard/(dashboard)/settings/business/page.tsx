@@ -273,7 +273,7 @@ export default function BusinessSettingsPage() {
       <Card>
         <CardHeader><CardTitle>Outlet operating hours</CardTitle></CardHeader>
         <CardContent>
-          {!activeOutletId ? <p className="text-sm text-muted-foreground">Select one outlet from the top navigation. Operating hours cannot be edited for All outlets.</p> : (
+          {!activeOutletId ? <p className="text-sm text-muted-foreground">No outlet selected.</p> : (
             <div className="grid grid-cols-2 gap-3">
               <label className="text-sm">Opening time<input type="time" value={openingTime} onChange={(e) => setOpeningTime(e.target.value)} disabled={!canManage} className="mt-1 block w-full rounded-md border bg-background p-2" /></label>
               <label className="text-sm">Closing time<input type="time" value={closingTime} onChange={(e) => setClosingTime(e.target.value)} disabled={!canManage} className="mt-1 block w-full rounded-md border bg-background p-2" /></label>

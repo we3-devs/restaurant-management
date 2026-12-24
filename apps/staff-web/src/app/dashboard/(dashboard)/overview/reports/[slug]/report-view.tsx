@@ -48,7 +48,7 @@ function todayRange() {
   return { dateFrom: date, dateTo: date }
 }
 
-export function ReportView({ slug, label, description }: { slug: ReportType; label: string; description: string }) {
+export function ReportView({ slug, label }: { slug: ReportType; label: string }) {
   const router = useRouter()
   // Outlet is already a global concept (see the header switcher) — reports
   // just follow whatever's currently active there instead of asking again.
@@ -94,7 +94,6 @@ export function ReportView({ slug, label, description }: { slug: ReportType; lab
         <div>
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{label}</h1>
-            <p className="text-sm text-muted-foreground">{description}</p>
           </div>
         </div>
       </div>
@@ -132,7 +131,7 @@ export function ReportView({ slug, label, description }: { slug: ReportType; lab
       ) : !data || data.data.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
           <p className="text-sm font-medium">No data for this range</p>
-          <p className="text-sm text-muted-foreground">Try widening the date range or filters.</p>
+
         </div>
       ) : (
         <div className={isPlaceholderData ? "opacity-60 transition-opacity" : undefined}>

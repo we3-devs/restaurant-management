@@ -559,7 +559,7 @@ function EditableCart({
         {!isLoading &&
           pendingCount === 0 &&
           (canEditSentItems ? sentItems.length === 0 : waiterSentItems.length === 0) && (
-            <p className="text-sm text-muted-foreground">No items yet — tap a food to add it.</p>
+          <p className="text-sm text-muted-foreground">No items yet.</p>
           )}
         {pendingCount > 0 && (
           <div className="space-y-2">
@@ -701,7 +701,6 @@ function EditableCart({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-semibold">Payment</h2>
-              <p className="text-sm text-muted-foreground">Record a payment and review the order balance.</p>
             </div>
             <Button variant="outline" onClick={onBackToCart}>Back to order</Button>
           </div>

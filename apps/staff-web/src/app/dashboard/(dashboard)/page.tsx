@@ -87,7 +87,6 @@ function Panel({ children, className = "" }: { children: React.ReactNode; classN
 }
 function Heading({
 	title,
-	subtitle,
 	action = "View All",
 	href,
 }: {
@@ -108,10 +107,7 @@ function Heading({
 	const label = action || "View All";
 	return (
 		<div className="dash-panel-heading">
-			<div>
-				<h2>{title}</h2>
-				{subtitle && <p>{subtitle}</p>}
-			</div>
+			<div><h2>{title}</h2></div>
 			{destination && (
 				<Link className="dash-link" href={destination}>
 					{label} <span>→</span>

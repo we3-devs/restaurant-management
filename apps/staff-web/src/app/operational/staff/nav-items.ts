@@ -4,7 +4,6 @@ import { hasRoutePermission } from "@rms/auth/route-access"
 export interface StaffNavItem {
   href: string
   label: string
-  description: string
   icon: typeof ChefHatIcon
   /**
    * Permission slug required to see this item. Both cooks and waiters hold
@@ -31,21 +30,18 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   {
     href: "/operational/staff/kitchen",
     label: "Kitchen",
-    description: "Live tickets and status updates",
     icon: ChefHatIcon,
     requires: "kitchen-tickets.manage",
   },
   {
     href: "/operational/staff/tables",
     label: "Tables",
-    description: "Floor plan and order-taking",
     icon: LayoutGridIcon,
     requires: "dining-tables.view",
   },
   {
     href: "/operational/staff/ready",
     label: "Queue",
-    description: "Ready-to-deliver items and call-waiter requests",
     icon: PackageCheckIcon,
     requires: "dining-tables.view",
     excludePositionSlugs: ["cashier"],
@@ -53,7 +49,6 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   {
     href: "/operational/staff/prep",
     label: "Prep",
-    description: "Items still being prepared or waiting to be served",
     icon: SoupIcon,
     requires: "orders.manage",
     excludePositionSlugs: ["waiter"],
@@ -63,21 +58,18 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
     label: "Orders",
     // /staff/tables (order-taking/cart) is still reachable by tapping a
     // table from Tables — this tab is just for finding an order to pay.
-    description: "Find an order by table or customer, then pay",
     icon: ClipboardListIcon,
     requires: "orders.manage",
   },
   {
     href: "/operational/staff/transactions",
     label: "Transactions",
-    description: "Daily payment ledger, filterable by method",
     icon: ReceiptIcon,
     requires: "order-payments.view",
   },
   {
     href: "/operational/staff/customers",
     label: "Customers",
-    description: "Look up or add a customer",
     icon: UsersIcon,
     requires: "customers.view",
     excludePositionSlugs: ["waiter"],

@@ -148,10 +148,6 @@ export function CreateFoodDialog() {
                     className="font-mono uppercase"
                     {...field}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    This item&apos;s piece of the SKU. Variant codes are appended,
-                    giving e.g. MOMO-CHI-FULL. Leave blank to keep SKUs manual.
-                  </p>
                   <FormMessage />
                 </FormItem>
               )}
@@ -166,7 +162,6 @@ export function CreateFoodDialog() {
                     purpose="food"
                     value={field.value ?? ""}
                     onChange={field.onChange}
-                    hint="Shown on the guest menu. Variants of this item share it."
                   />
                   <FormMessage />
                 </FormItem>
@@ -216,9 +211,6 @@ export function CreateFoodDialog() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Sets which kitchen station prepares this item. Leave as &quot;None&quot; for ready-made items (drinks, pre-made snacks) that skip the kitchen queue.
-                  </p>
                   <FormMessage />
                 </FormItem>
               )}

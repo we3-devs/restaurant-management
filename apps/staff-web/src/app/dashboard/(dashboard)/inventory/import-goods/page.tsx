@@ -23,7 +23,6 @@ import { foodItemLabel, liveLink, localToday, useMenuStock } from "../_shared/us
 interface GoodsRow {
   ingredient: Ingredient
   label: string
-  hint: string
 }
 
 interface Line {
@@ -70,7 +69,6 @@ export default function ImportGoodsPage() {
         byIngredient.set(ingredientId, {
           ingredient,
           label: wholeFood ? food.name : holders.length === 1 ? foodItemLabel(food, holders[0]) : `${food.name} (${holders.map((item) => item.name).join(", ")})`,
-          hint: items.length === 1 ? "Whole food" : holders.length > 1 ? `Shared by ${holders.length} sizes` : "Per size",
         })
       }
     }
@@ -171,14 +169,13 @@ export default function ImportGoodsPage() {
               <span>Cost / unit</span>
             </div>
             <ul className="divide-y divide-border/70">
-              {visible.map(({ ingredient, label, hint }) => {
+              {visible.map(({ ingredient, label }) => {
                 const unit = unitById.get(ingredient.baseUnitId)
                 const line = lines[ingredient.id]
                 return (
                   <li key={ingredient.id} className="grid grid-cols-2 items-center gap-3 px-4 py-3 sm:grid-cols-[1fr_7rem_8rem_8rem]">
                     <div className="col-span-2 min-w-0 sm:col-span-1">
                       <p className="truncate font-medium">{label}</p>
-                      <p className="truncate text-xs text-muted-foreground">{hint}</p>
                     </div>
                     <p className="col-span-2 text-sm text-muted-foreground tabular-nums sm:col-span-1 sm:text-right">
                       <span className="sm:hidden">In stock: </span>

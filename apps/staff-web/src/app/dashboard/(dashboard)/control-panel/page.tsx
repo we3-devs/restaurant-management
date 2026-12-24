@@ -21,7 +21,6 @@ interface ControlPanelSection {
   slug: string
   href: string
   label: string
-  description: string
   icon: LucideIcon
   iconTone: string
   /** Shown when the current user has none of these permissions. */
@@ -33,7 +32,6 @@ const SECTIONS: ControlPanelSection[] = [
     slug: "positions",
     href: "/dashboard/control-panel/permissions",
     label: "Roles & Permissions",
-    description: "Define positions and which modules each one can view or manage",
     icon: ShieldCheckIcon,
     iconTone: "bg-indigo-500/15 text-indigo-500",
     permission: "employees.view",
@@ -42,7 +40,6 @@ const SECTIONS: ControlPanelSection[] = [
     slug: "employees",
     href: "/dashboard/control-panel/employees",
     label: "Staff & Assignments",
-    description: "Employees, their position, outlet and department assignments",
     icon: UsersRoundIcon,
     iconTone: "bg-emerald-500/15 text-emerald-500",
     permission: "employees.view",
@@ -51,7 +48,6 @@ const SECTIONS: ControlPanelSection[] = [
     slug: "outlet-departments",
     href: "/dashboard/control-panel/departments",
     label: "Departments",
-    description: "The departments staff get assigned to within each outlet",
     icon: Building2Icon,
     iconTone: "bg-amber-500/15 text-amber-500",
     permission: "outlet-departments.view",
@@ -60,7 +56,6 @@ const SECTIONS: ControlPanelSection[] = [
     slug: "users",
     href: "/dashboard/control-panel/users",
     label: "Users",
-    description: "Staff login accounts and which position each one holds",
     icon: UserCogIcon,
     iconTone: "bg-sky-500/15 text-sky-500",
     permission: "users.view",
@@ -69,7 +64,6 @@ const SECTIONS: ControlPanelSection[] = [
     slug: "shifts",
     href: "/dashboard/staff/shifts",
     label: "Shifts",
-    description: "Scheduled shifts and who's assigned to work them",
     icon: CalendarClockIcon,
     iconTone: "bg-rose-500/15 text-rose-500",
     permission: "shifts.view",
@@ -78,7 +72,6 @@ const SECTIONS: ControlPanelSection[] = [
     slug: "attendance",
     href: "/dashboard/staff/attendance",
     label: "Attendance",
-    description: "Clock-in/out records and attendance requirements",
     icon: ClipboardCheckIcon,
     iconTone: "bg-teal-500/15 text-teal-500",
     permission: "attendance.view",
@@ -87,7 +80,6 @@ const SECTIONS: ControlPanelSection[] = [
     slug: "notifications",
     href: "/dashboard/control-panel/notifications",
     label: "Notifications",
-    description: "Alert channels, which roles get notified, and sound alerts",
     icon: BellRingIcon,
     iconTone: "bg-cyan-500/15 text-cyan-500",
     permission: "settings.view",
@@ -96,7 +88,6 @@ const SECTIONS: ControlPanelSection[] = [
     slug: "settings",
     href: "/dashboard/settings",
     label: "All Settings",
-    description: "Business, POS, kitchen, inventory and every other config area",
     icon: SettingsIcon,
     iconTone: "bg-violet-500/15 text-violet-500",
     permission: "settings.view",
@@ -115,14 +106,7 @@ export default function ControlPanelPage() {
 
   return (
     <div className="space-y-7">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight">Control panel</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Roles, permissions, staff assignments and workspace configuration — all in one place.
-          </p>
-        </div>
-      </div>
+      <h2 className="text-lg font-semibold tracking-tight">Control panel</h2>
 
       {visibleSections.length === 0 ? (
         <p className="text-sm text-muted-foreground">You do not have access to any control panel sections.</p>
@@ -139,7 +123,6 @@ export default function ControlPanelPage() {
                 </div>
                 <div className="mt-auto space-y-1.5 pt-8">
                   <h3 className="text-base font-semibold tracking-tight">{section.label}</h3>
-                  <p className="text-sm leading-5 text-muted-foreground">{section.description}</p>
                 </div>
               </div>
             </Link>

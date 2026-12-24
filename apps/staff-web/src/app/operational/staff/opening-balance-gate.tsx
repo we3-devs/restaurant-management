@@ -57,7 +57,6 @@ export function OpeningBalanceGate({ required }: { required: boolean }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Set today’s opening cash balance</DialogTitle>
-          <p className="text-sm text-muted-foreground">Count the cash in the register. This is required once each business day; you can dismiss the prompt and return to it from the reminder.</p>
         </DialogHeader>
         <div className="space-y-2">
           <label htmlFor="operational-opening-cash" className="text-sm font-medium">Opening cash (Rs.)</label>

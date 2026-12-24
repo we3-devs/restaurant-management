@@ -181,7 +181,7 @@ export default function EmployeesPage() {
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-16 text-center">
           <UsersIcon className="size-8 text-muted-foreground" />
           <p className="text-sm font-medium">No employees found</p>
-          <p className="text-sm text-muted-foreground">Create an employee to get started.</p>
+
         </div>
       ) : (
         <div className={isPlaceholderData ? "opacity-60 transition-opacity" : undefined}>
