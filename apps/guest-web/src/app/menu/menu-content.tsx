@@ -76,7 +76,7 @@ export default function MenuContent() {
     refetchIntervalInBackground: false,
   });
 
-  const { data: menu, isLoading: foodsLoading } = useQuery<{ foods: Food[]; categories: Category[]; foodVariants: Variant[]; variants: ListValue[]; subVariants: ListValue[] }>({
+  const { data: menu, isLoading: foodsLoading } = useQuery<{ version: string; foods: Food[]; categories: Category[]; foodVariants: Variant[]; variants: ListValue[]; subVariants: ListValue[] }>({
     queryKey: menuQueryKey,
     queryFn: () => getJson(`/menu/guest-bootstrap?tableCode=${encodeURIComponent(tableCode!)}`),
     enabled: !!tableCode,
