@@ -54,7 +54,7 @@ export default function StaffTransactionsPage() {
   const { data, isLoading, isError } = useDailyCashTransactions({
     outletId,
     date,
-    method: method as "all" | "cash" | "card" | "online" | "credit" | "other",
+    method: method === "all" ? undefined : method as "cash" | "card" | "online" | "credit" | "other",
     page,
     limit: PAGE_SIZE,
   })
