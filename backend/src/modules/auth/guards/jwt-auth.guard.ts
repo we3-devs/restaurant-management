@@ -32,13 +32,13 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     return true;
   }
 
-  handleRequest(
-    err: Error | null,
-    user: AuthenticatedRequest['user'] | false | null,
+  handleRequest<TUser = unknown>(
+    err: unknown,
+    user: unknown,
     info: unknown,
     context: ExecutionContext,
-    status?: number,
-  ): AuthenticatedRequest['user'] {
+    status?: unknown,
+  ): TUser {
     if (err || !user) {
       const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
       const authorization = request.headers.authorization;
@@ -47,6 +47,6 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
         `[AUTH:JWT_REJECTED] method=${request.method} path=${request.path} bearer=${authorization?.startsWith('Bearer ') ? 'present' : 'missing'} reason=${reason}`,
       );
     }
-    return super.handleRequest(err, user, info, context, status);
+    return super.handleRequest<TUser>(err, user, info, context, status);
   }
 }
