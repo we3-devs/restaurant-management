@@ -33,7 +33,7 @@ export interface DailyCashTransaction {
 export interface DailyCashTransactionsParams {
   outletId: number | null
   date: string
-  method?: DailyCashTransaction["method"]
+  method?: DailyCashTransaction["method"] | "all"
   page?: number
   limit?: number
 }

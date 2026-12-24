@@ -130,7 +130,7 @@ export class CashRegisterService {
       .andWhere('COALESCE(payment.paid_at, payment.created_at) BETWEEN :from AND :to', { from, to })
       .orderBy('COALESCE(payment.paid_at, payment.created_at)', 'DESC');
     const totalsQb = qb.clone();
-    if (query.method) qb.andWhere('payment.method = :method', { method: query.method });
+    if (query.method && query.method !== 'all') qb.andWhere('payment.method = :method', { method: query.method });
     const total = await qb.getCount();
     const summaryQuery = totalsQb
       .select('payment.method', 'method')
