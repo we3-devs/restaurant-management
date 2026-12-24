@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '../client'
 import { toQueryString } from '../types'
 
-export interface Expense { id: number; outletId: number; expenseDate: string; category: string; description: string; amount: number; method: string; createdAt: string }
+export interface Expense { id: number | string; outletId: number; expenseDate: string; category: string; description: string; amount: number; method: string; createdAt: string; kind?: 'expense' | 'refund'; orderId?: number | null; orderNumber?: string | null }
 export interface CreateExpense { expenseDate: string; category: string; description: string; amount: number; method: 'cash' | 'card' | 'online' | 'other' }
 
 export function useExpenses(outletId: number | null, date: string) {

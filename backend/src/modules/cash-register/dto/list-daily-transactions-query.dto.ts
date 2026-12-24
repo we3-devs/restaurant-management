@@ -14,8 +14,8 @@ export class ListDailyTransactionsQueryDto extends PaginationQueryDto {
   @IsDateString()
   date?: string;
 
-  @ApiPropertyOptional({ enum: ['cash', 'card', 'online', 'credit', 'other'] })
+  @ApiPropertyOptional({ enum: ['all', 'cash', 'card', 'online', 'credit', 'other'] })
   @IsOptional()
-  @IsIn(['cash', 'card', 'online', 'credit', 'other'])
-  method?: 'cash' | 'card' | 'online' | 'credit' | 'other';
+  @IsIn(['all', 'cash', 'card', 'online', 'credit', 'other'])
+  method?: 'all' | 'cash' | 'card' | 'online' | 'credit' | 'other';
 }
