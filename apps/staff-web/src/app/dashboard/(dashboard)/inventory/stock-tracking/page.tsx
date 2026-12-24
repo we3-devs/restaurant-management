@@ -206,10 +206,6 @@ export default function StockTrackingPage() {
         />
       </div>
 
-      {!canEdit && (
-
-      )}
-
       {showSkeleton ? (
         <TableSkeleton rows={6} columns={3} />
       ) : menuFoods.length === 0 ? (
