@@ -58,6 +58,12 @@ export default function StaffTransactionsPage() {
     page,
     limit: PAGE_SIZE,
   })
+  const { data: dailyTotals } = useDailyCashTransactions({
+    outletId,
+    date,
+    page: 1,
+    limit: 1,
+  })
   const expenses = useExpenses(outletId, date)
   const expenseTotal = (expenses.data ?? []).filter((item) => item.kind !== "refund").reduce((sum, item) => sum + Number(item.amount), 0)
   const cashExpenseTotal = (expenses.data ?? []).filter((item) => item.kind !== "refund" && item.method === "cash").reduce((sum, item) => sum + Number(item.amount), 0)
@@ -100,14 +106,14 @@ export default function StaffTransactionsPage() {
       <section aria-label="Daily transaction totals" className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-7">
         <Metric
           label="Opening balance"
-          value={data?.openingBalance == null ? "Not set" : money(data.openingBalance)}
+          value={dailyTotals?.openingBalance == null ? "Not set" : money(dailyTotals.openingBalance)}
           action={date === today && !isLoading && data?.openingBalance == null ? <Button size="sm" variant="outline" onClick={() => window.dispatchEvent(new Event("open-opening-balance"))}>Set now</Button> : undefined}
         />
-        <Metric label="Total amount" value={data?.summary ? money(data.summary.totalAmount + (data.openingBalance ?? 0) - expenseTotal) : "—"} />
+        <Metric label="Total amount" value={dailyTotals?.summary ? money(dailyTotals.summary.totalAmount + (dailyTotals.openingBalance ?? 0) - expenseTotal) : "—"} />
         {METHODS.map((item) => {
-          const methodTotal = data?.summary?.byMethod[item.key] ?? 0
-          const total = item.key === "cash" ? methodTotal + (data?.openingBalance ?? 0) - cashExpenseTotal : methodTotal
-          return <Metric key={item.key} label={item.label} value={data?.summary ? money(total) : "—"} />
+          const methodTotal = dailyTotals?.summary?.byMethod[item.key] ?? 0
+          const total = item.key === "cash" ? methodTotal + (dailyTotals?.openingBalance ?? 0) - cashExpenseTotal : methodTotal
+          return <Metric key={item.key} label={item.label} value={dailyTotals?.summary ? money(total) : "—"} />
         })}
       </section>
 
