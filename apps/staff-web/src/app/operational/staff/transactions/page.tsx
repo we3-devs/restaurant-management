@@ -10,7 +10,9 @@ import { useDailyCashTransactions } from "@rms/api-client/hooks/use-cash-registe
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
 import { useCreateExpense, useExpenses } from "@rms/api-client/hooks/use-expenses"
 
-const PAGE_SIZE = 30
+// Keep a full business day's ledger together in the common case so entries
+// don't appear to vanish when switching from a method filter back to All.
+const PAGE_SIZE = 500
 const METHODS = [
   { key: "cash", label: "Cash" },
   { key: "online", label: "QR / Online" },
