@@ -6,6 +6,7 @@ import { queryKeys } from "../query-keys"
 import { applyOrderReadyItemsServed, applyOrderTicketItemServed } from "../kitchen/optimistic-bootstrap"
 import type { KdsBootstrap } from "./use-kitchen-tickets"
 import { useKdsSocketConnected } from "../realtime/kds-socket"
+import { useQueryPollingEnabled } from "../query-provider"
 import { patchDiningTableStatus } from "./use-dining-tables"
 import { findCachedDiningTableId } from "./use-table-sessions"
 import { operationalMutationHeaders, type OperationalMutationOptions } from "../operational-mutation"
@@ -148,6 +149,7 @@ export function useOrderStatusHistory(orderId: number) {
 
 export function useOrder(id: number, initialData?: Order) {
   const realtimeConnected = useKdsSocketConnected()
+  const pollingEnabled = useQueryPollingEnabled()
 
   return useQuery({
     queryKey: queryKeys.orders.detail(id),
@@ -168,7 +170,7 @@ export function useOrder(id: number, initialData?: Order) {
     // is only the fallback if the socket connection drops — same gating as
     // useOrderItems, which this was missing (was polling every open order
     // screen every 30s even with a live socket).
-    refetchInterval: realtimeConnected ? false : 30_000,
+    refetchInterval: pollingEnabled && !realtimeConnected ? 30_000 : false,
   })
 }
 
@@ -516,6 +518,7 @@ export function useMarkOrderReadyItemServed(orderId: number, outletId: number | 
 
 export function useOrderItems(orderId: number, options?: { poll?: boolean }) {
   const realtimeConnected = useKdsSocketConnected()
+  const pollingEnabled = useQueryPollingEnabled()
 
   return useQuery({
     queryKey: queryKeys.orders.items(orderId),
@@ -526,20 +529,21 @@ export function useOrderItems(orderId: number, options?: { poll?: boolean }) {
     // POS cart panels share the parent cart-count observer. Let that one own
     // the disconnected-socket fallback instead of each mounted panel polling
     // this same order independently.
-    refetchInterval: options?.poll === false || realtimeConnected ? false : 30_000,
+    refetchInterval: options?.poll === false || !pollingEnabled || realtimeConnected ? false : 30_000,
   })
 }
 
 /** Every item ordered during a table's whole visit, across every Order row the session has accumulated (new rounds, split bills). */
 export function useTableSessionItems(tableSessionId: number) {
   const realtimeConnected = useKdsSocketConnected()
+  const pollingEnabled = useQueryPollingEnabled()
 
   return useQuery({
     queryKey: queryKeys.tableSessions.items(tableSessionId),
     queryFn: () =>
       apiClient<PaginatedResponse<OrderItem>>(`/order-items${toQueryString({ tableSessionId, limit: 100 })}`),
     enabled: tableSessionId > 0,
-    refetchInterval: realtimeConnected ? false : 30_000,
+    refetchInterval: pollingEnabled && !realtimeConnected ? 30_000 : false,
   })
 }
 
@@ -572,6 +576,7 @@ export interface FoodStatusCount {
 /** Kitchen-pipeline counts for one order — covers grab-and-go, which has no session. */
 export function useOrderFoodStatusCounts(orderId: number) {
   const realtimeConnected = useKdsSocketConnected()
+  const pollingEnabled = useQueryPollingEnabled()
 
   return useQuery({
     queryKey: queryKeys.orders.statusCounts(orderId),
@@ -580,13 +585,14 @@ export function useOrderFoodStatusCounts(orderId: number) {
         `/order-items/status-counts${toQueryString({ orderId })}`,
       ),
     enabled: orderId > 0,
-    refetchInterval: realtimeConnected ? false : 30_000,
+    refetchInterval: pollingEnabled && !realtimeConnected ? 30_000 : false,
   })
 }
 
 /** The same counts for a table's whole visit, rolled up across its orders. */
 export function useTableSessionFoodStatusCounts(tableSessionId: number) {
   const realtimeConnected = useKdsSocketConnected()
+  const pollingEnabled = useQueryPollingEnabled()
 
   return useQuery({
     queryKey: queryKeys.tableSessions.statusCounts(tableSessionId),
@@ -595,7 +601,7 @@ export function useTableSessionFoodStatusCounts(tableSessionId: number) {
         `/order-items/status-counts${toQueryString({ tableSessionId })}`,
       ),
     enabled: tableSessionId > 0,
-    refetchInterval: realtimeConnected ? false : 30_000,
+    refetchInterval: pollingEnabled && !realtimeConnected ? 30_000 : false,
   })
 }
 

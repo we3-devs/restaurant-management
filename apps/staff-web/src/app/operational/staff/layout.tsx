@@ -44,7 +44,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   const allowed = hasRoutePermission(user, requiredPermission) && !isStaffRouteBlockedForRole(pathname, user)
 
   return (
-    <QueryProvider persist userId={user.id}>
+    <QueryProvider persist userId={user.id} pollingEnabled={false}>
       <CurrentUserProvider user={user}>
         <ActiveOutletProvider>
           <RealtimeInvalidationProvider />

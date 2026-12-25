@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { apiClient } from "../client"
 import { queryKeys } from "../query-keys"
 import { useKdsSocketConnected } from "../realtime/kds-socket"
+import { useQueryPollingEnabled } from "../query-provider"
 import type { Food } from "./use-foods"
 import type { FoodVariant } from "./use-food-variants"
 import type { FoodCategory } from "./use-food-categories"
@@ -45,6 +46,7 @@ async function writeMenu(key: string, data: MenuBootstrap) {
 /** Menu only. Orders, sessions, payments, kitchen state and availability stay server-driven. */
 export function useMenu(outletId: number | null) {
   const realtimeConnected = useKdsSocketConnected()
+  const pollingEnabled = useQueryPollingEnabled()
 
   return useQuery({
     queryKey: queryKeys.menu.cache(outletId),
@@ -56,7 +58,7 @@ export function useMenu(outletId: number | null) {
     // Resource websocket invalidations refresh the menu immediately. Check
     // the version periodically only while disconnected to recover from missed
     // events during a network or socket outage.
-    refetchInterval: realtimeConnected ? false : 60_000,
+    refetchInterval: pollingEnabled && !realtimeConnected ? 60_000 : false,
     queryFn: async () => {
       const key = `outlet:${outletId}`
       const cached = await readMenu(key)

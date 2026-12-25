@@ -31,9 +31,6 @@ export function BillReceipt({ orderId, showPaymentQr = true }: { orderId: number
   const receiptFooter = (posSettings?.receiptFooter || "Thank you!")
     .replace(/[\\s]*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpe?g|png|webp|gif)$/i, "")
     .trim()
-
-  // Six queries feed this receipt — hold the shape until the order itself
-  // arrives so a blank (or "No items yet") flash never shows.
   if (isLoading) return <TextSkeleton lines={6} className="py-4" />
   if (!order) return null
 

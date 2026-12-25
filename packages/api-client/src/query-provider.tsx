@@ -1,14 +1,22 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { createContext, useContext, useEffect, useState } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { setOfflineOwner } from "./offline/owner"
 import { restoreQueryCache, subscribeQueryCachePersistence } from "./offline/query-persister"
+
+const QueryPollingEnabledContext = createContext(true)
+
+/** Whether query hooks may use periodic network fallbacks while realtime is down. */
+export function useQueryPollingEnabled(): boolean {
+  return useContext(QueryPollingEnabledContext)
+}
 
 export function QueryProvider({
   children,
   persist = false,
   userId,
+  pollingEnabled = true,
 }: {
   children: React.ReactNode
   /** Signed-in user. Scopes this tab's persisted cache and offline mutation queue to them (see offline/owner.ts). */
@@ -22,6 +30,8 @@ export function QueryProvider({
    * plain in-memory, time-based cache.
    */
   persist?: boolean
+  /** Temporarily disable periodic API refetches for realtime diagnostics. */
+  pollingEnabled?: boolean
 }) {
   const [queryClient] = useState(() => {
     // Before any child renders, restores the cache or queues a mutation.
@@ -77,8 +87,10 @@ export function QueryProvider({
   }, [persist, queryClient])
 
   return (
-    <QueryClientProvider client={queryClient}>
-      {isRestored ? children : null}
-    </QueryClientProvider>
+    <QueryPollingEnabledContext.Provider value={pollingEnabled}>
+      <QueryClientProvider client={queryClient}>
+        {isRestored ? children : null}
+      </QueryClientProvider>
+    </QueryPollingEnabledContext.Provider>
   )
 }

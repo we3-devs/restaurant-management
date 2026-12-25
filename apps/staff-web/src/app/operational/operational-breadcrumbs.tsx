@@ -69,7 +69,7 @@ export function OperationalBreadcrumbs() {
       <ol className="flex flex-wrap items-center gap-1.5">
         <li><Link href={root} className="hover:text-foreground">Home</Link></li>
         {crumbs.map((crumb, index) => (
-          <li key={crumb.href} className="flex items-center gap-1.5">
+          <li key={`${crumb.href}:${index}`} className="flex items-center gap-1.5">
             <ChevronRightIcon aria-hidden="true" className="size-3.5" />
             {index === crumbs.length - 1 ? (
               <span aria-current="page" className="text-primary">{crumb.label}</span>

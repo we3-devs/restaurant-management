@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner"
 import { apiClient } from "../client"
 import { acquireKdsSocket, releaseKdsSocket, useKdsSocketConnected } from "../realtime/kds-socket"
+import { useQueryPollingEnabled } from "../query-provider"
 import { playNewOrderSound, playNotificationChime } from "../realtime/notification-sound"
 import { queryKeys } from "../query-keys"
 import { toQueryString, type PaginatedResponse } from "../types"
@@ -72,6 +73,7 @@ export interface ListNotificationsParams {
 export function useNotifications(params: ListNotificationsParams) {
   const { outletId, ...rest } = params
   const realtimeConnected = useKdsSocketConnected()
+  const pollingEnabled = useQueryPollingEnabled()
 
   return useQuery({
     queryKey: queryKeys.notifications.list(params),
@@ -85,7 +87,7 @@ export function useNotifications(params: ListNotificationsParams) {
     // useNotificationsRealtime never connects or drops silently — without
     // this, the bell only ever refreshes on mount (refetchOnWindowFocus/
     // refetchOnReconnect are both off globally, see query-provider.tsx).
-    refetchInterval: realtimeConnected ? false : 60_000,
+    refetchInterval: pollingEnabled && !realtimeConnected ? 60_000 : false,
   })
 }
 
