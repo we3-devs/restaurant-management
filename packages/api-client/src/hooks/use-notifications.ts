@@ -24,6 +24,21 @@ const NEW_ORDER_NOTIFICATION_TYPES: NotificationType[] = ["order_sent", "guest_o
 // its own admin-configurable on/off toggle (enableCheckInSound).
 const CHECK_IN_NOTIFICATION_TYPES: NotificationType[] = ["guest_checked_in"]
 
+// Multiple API instances can emit the same persisted event during a retry.
+// Keep one client-side delivery per notification id so it produces one toast.
+const recentlyHandledNotificationIds = new Map<string, number>()
+
+function isDuplicateNotificationEvent(outletId: number, id: number): boolean {
+  const now = Date.now()
+  for (const [key, handledAt] of recentlyHandledNotificationIds) {
+    if (handledAt < now - 5 * 60_000) recentlyHandledNotificationIds.delete(key)
+  }
+  const key = `${outletId}:${id}`
+  if (recentlyHandledNotificationIds.has(key)) return true
+  recentlyHandledNotificationIds.set(key, now)
+  return false
+}
+
 export interface AppNotification {
   id: number
   outletId: number
@@ -211,6 +226,7 @@ export function useNotificationsRealtime(
 
     const socket = acquireKdsSocket()
     const onNotificationCreated = (notification: AppNotification) => {
+      if (isDuplicateNotificationEvent(notification.outletId, notification.id)) return
       invalidate()
       const isSelf = currentUserId !== undefined && notification.actorUserId === currentUserId
       if (!showToast || (isSelf && !TOAST_EVEN_IF_SELF.includes(notification.type))) {

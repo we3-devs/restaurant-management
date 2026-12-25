@@ -117,6 +117,7 @@ export class BusinessOperationsProcessor {
       const notification = await this.notificationsService.create({
         outletId: po.outletId,
         type: 'system',
+        dedupeKey: `po-overdue:${po.id}:${todayDateString()}`,
         priority: 'high',
         title: `Purchase Order ${po.poNo} is overdue`,
         body: `Expected delivery was ${po.expectedDeliveryDate}, still ${po.status}`,
@@ -134,6 +135,7 @@ export class BusinessOperationsProcessor {
       const notification = await this.notificationsService.create({
         outletId: po.outletId,
         type: 'system',
+        dedupeKey: `po-upcoming:${po.id}:${po.expectedDeliveryDate}`,
         title: `Delivery expected soon - PO ${po.poNo}`,
         body: `Expected delivery on ${po.expectedDeliveryDate}`,
         data: JSON.stringify({ poId: po.id, poNo: po.poNo }),
@@ -159,6 +161,7 @@ export class BusinessOperationsProcessor {
         const notification = await this.notificationsService.create({
           outletId: shift.outletId,
           type: 'shift_started',
+          dedupeKey: `shift-start:${shift.id}:${assignment.employeeId}:${todayDateString()}`,
           title: `Shift starting soon - ${shift.name}`,
           body: `${assignment.employee?.name ?? `Employee #${assignment.employeeId}`} is scheduled to start at ${shift.startTime}`,
           data: JSON.stringify({
@@ -174,6 +177,7 @@ export class BusinessOperationsProcessor {
         const notification = await this.notificationsService.create({
           outletId: shift.outletId,
           type: 'shift_ended',
+          dedupeKey: `shift-end:${shift.id}:${assignment.employeeId}:${todayDateString()}`,
           title: `Shift ending soon - ${shift.name}`,
           body: `${assignment.employee?.name ?? `Employee #${assignment.employeeId}`} is scheduled to end at ${shift.endTime}`,
           data: JSON.stringify({
@@ -193,6 +197,7 @@ export class BusinessOperationsProcessor {
       const notification = await this.notificationsService.create({
         outletId: outlet.id,
         type: 'system',
+        dedupeKey: `attendance-summary:${outlet.id}:${todayDateString()}`,
         title: `Attendance summary for ${outlet.name}`,
         body: `${summary.present} present, ${summary.late} late, ${summary.onShift} still on shift`,
         data: JSON.stringify({
@@ -216,6 +221,7 @@ export class BusinessOperationsProcessor {
       const notification = await this.notificationsService.create({
         outletId: outlet.id,
         type: 'system',
+        dedupeKey: `daily-purchase-summary:${outlet.id}:${today}`,
         title: `Daily purchase summary`,
         body: `${summary.count} purchase order(s) created today, totalling ${summary.totalValue}`,
         data: JSON.stringify(summary),
@@ -230,6 +236,7 @@ export class BusinessOperationsProcessor {
       const notification = await this.notificationsService.create({
         outletId: supplier.outletId,
         type: 'low_supplier_credit',
+        dedupeKey: `supplier-credit-over:${supplier.id}:${todayDateString()}`,
         priority: 'high',
         title: `Supplier Credit Limit Exceeded - ${supplier.companyName}`,
         body: `Outstanding balance ${supplier.outstandingBalance} exceeds credit limit ${supplier.creditLimit}`,

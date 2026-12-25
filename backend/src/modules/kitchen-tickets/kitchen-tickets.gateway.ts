@@ -67,6 +67,7 @@ export class KitchenTicketsGateway
   implements OnGatewayConnection, OnGatewayInit
 {
   private readonly logger = new Logger(KitchenTicketsGateway.name);
+  private readonly recentlyPushedNotificationIds = new Map<number, number>();
 
   @WebSocketServer()
   server: Server;
@@ -194,6 +195,7 @@ export class KitchenTicketsGateway
       );
       return;
     }
+    if (!this.shouldPushNotification(notification.id)) return;
     // No resolved recipients (or none were scoped) — broadcast to the whole
     // outlet room rather than silently notifying nobody.
     this.server
@@ -206,11 +208,23 @@ export class KitchenTicketsGateway
     userIds: number[],
     notification: Notification,
   ): void {
+    if (!this.shouldPushNotification(notification.id)) return;
     for (const userId of userIds) {
       this.server
         .to(this.userRoom(userId))
         .emit('notification.created', notification);
     }
+  }
+
+  private shouldPushNotification(notificationId: number): boolean {
+    const now = Date.now();
+    const cutoff = now - 5 * 60_000;
+    for (const [id, pushedAt] of this.recentlyPushedNotificationIds) {
+      if (pushedAt < cutoff) this.recentlyPushedNotificationIds.delete(id);
+    }
+    if (this.recentlyPushedNotificationIds.has(notificationId)) return false;
+    this.recentlyPushedNotificationIds.set(notificationId, now);
+    return true;
   }
 
   /** Pushes a new guest/staff service request to the outlet's service queue screens. */

@@ -1,9 +1,10 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, QueryFailedError, Repository } from 'typeorm';
 import { PaginatedResponse } from '../../common/dto/paginated-response.interface';
-import { User } from '../users/entities/user.entity';
 import { Attendance } from '../attendance/entities/attendance.entity';
+import { User } from '../users/entities/user.entity';
 import { EmailService } from './channels/email.service';
 import { PushService } from './channels/push.service';
 import { ListNotificationsQueryDto } from './dto/list-notifications-query.dto';
@@ -28,8 +29,6 @@ export class NotificationsService {
     private readonly preferencesRepository: Repository<NotificationPreference>,
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
-    @InjectRepository(Attendance)
-    private readonly attendanceRepository: Repository<Attendance>,
     private readonly emailService: EmailService,
     private readonly pushService: PushService,
   ) {}
@@ -42,39 +41,61 @@ export class NotificationsService {
    */
   async create(input: Partial<Notification>, recipientUserIds?: number[]): Promise<Notification> {
     const recipients = recipientUserIds ?? await this.getActiveStaffUserIds(input.outletId);
+    // Event handlers and scheduled scans can retry the same alert. Give
+    // identical events a short, database-enforced dedupe window so retries
+    // cannot create a fresh unread row every time they run.
+    const dedupeKey = input.dedupeKey ?? this.createBurstDedupeKey(input, recipients);
     let notification: Notification;
+    let created = true;
     try {
       notification = await this.notificationsRepository.save(
-        this.notificationsRepository.create({ ...input, recipientUserIds: recipients }),
+        this.notificationsRepository.create({ ...input, dedupeKey, recipientUserIds: recipients }),
       );
     } catch (error) {
       // Two scheduler instances may race. The unique dedupe key makes the
       // persisted notification single-instance while allowing the losing
       // attempt to retry delivery of the already-persisted record.
-      if (!(error instanceof QueryFailedError) || !input.dedupeKey) throw error;
+      if (!(error instanceof QueryFailedError) || !dedupeKey) throw error;
       const existing = await this.notificationsRepository.findOne({
-        where: { dedupeKey: input.dedupeKey },
+        where: { dedupeKey },
       });
       if (!existing) throw error;
       notification = existing;
+      created = false;
     }
-    void this.dispatchExternalChannels(notification, recipients).catch((error: Error) =>
-      this.logger.error(`External channel dispatch failed for notification ${notification.id}: ${error.message}`),
-    );
+    if (created) {
+      void this.dispatchExternalChannels(notification, recipients).catch((error: Error) =>
+        this.logger.error(`External channel dispatch failed for notification ${notification.id}: ${error.message}`),
+      );
+    }
     return notification;
   }
 
+  private createBurstDedupeKey(input: Partial<Notification>, recipients: number[]): string {
+    const bucket = Math.floor(Date.now() / (5 * 60_000));
+    const fingerprint = JSON.stringify({
+      outletId: input.outletId ?? null,
+      type: input.type ?? null,
+      title: input.title ?? null,
+      body: input.body ?? null,
+      tableName: input.tableName ?? null,
+      orderId: input.orderId ?? null,
+      actorUserId: input.actorUserId ?? null,
+      data: input.data ?? null,
+      recipients: [...recipients].sort((a, b) => a - b),
+    });
+    const digest = createHash('sha256').update(fingerprint).digest('hex');
+    return `burst:${bucket}:${digest}`;
+  }
+
   /**
-  * Resolves recipients by position slug: superadmins plus users whose
-  * active employee position matches one of the requested positions.
+  * Resolves recipients to active tenant staff assigned to this outlet and position.
    */
   async getUserIdsByPosition(outletId: number, positionSlugs: string[]): Promise<number[]> {
-    if (positionSlugs.length === 0) return this.presentUserIds(outletId, true);
-    const [presentSuperadmins, assigned] = await Promise.all([
-      this.presentUserIds(outletId, true),
-      this.resolveAssignedEmployeeUserIds(outletId, { positionSlugs }),
-    ]);
-    return [...new Set([...presentSuperadmins, ...assigned])];
+    return this.resolveAssignedEmployeeUserIds(
+      outletId,
+      positionSlugs.length > 0 ? { positionSlugs } : {},
+    );
   }
 
   /**
@@ -86,11 +107,7 @@ export class NotificationsService {
    */
   async getActiveStaffUserIds(outletId?: number): Promise<number[]> {
     if (!outletId) return [];
-    const [presentSuperadmins, assigned] = await Promise.all([
-      this.presentUserIds(outletId, true),
-      this.resolveAssignedEmployeeUserIds(outletId),
-    ]);
-    return [...new Set([...presentSuperadmins, ...assigned])];
+    return this.resolveAssignedEmployeeUserIds(outletId);
   }
 
   /** Active employees assigned to the outlet, optionally narrowed by position slug and gated by attendance when the tenant requires it. */
@@ -136,18 +153,6 @@ export class NotificationsService {
     return row?.attendanceRequired ?? false;
   }
 
-  private async presentUserIds(outletId: number, superadminsOnly = false): Promise<number[]> {
-    const qb = this.attendanceRepository
-      .createQueryBuilder('attendance')
-      .innerJoin(User, 'user', 'user.id = attendance.employee_id')
-      .where('attendance.outlet_id = :outletId', { outletId })
-      .andWhere('attendance.clock_out IS NULL')
-      .andWhere("attendance.status IN ('present', 'late')");
-    if (superadminsOnly) qb.andWhere('user.is_superadmin = true');
-    const rows = await qb.select('attendance.employee_id', 'userId').getRawMany<{ userId: string }>();
-    return rows.map((row) => Number(row.userId));
-  }
-
   /** Creates a notification for only active holders of the requested positions. */
   async createForPositions(
     outletId: number,
@@ -168,8 +173,8 @@ export class NotificationsService {
           metadata: { positionSlugs, input },
         }),
       );
-      const superadminIds = await this.getAllSuperadminIds();
-      if (superadminIds.length > 0) {
+      const outletStaffIds = await this.getActiveStaffUserIds(outletId);
+      if (outletStaffIds.length > 0) {
         const issueNotification = await this.create(
           {
             outletId,
@@ -180,7 +185,7 @@ export class NotificationsService {
             data: JSON.stringify({ issueId: issue.id, notificationType: input.type ?? 'system' }),
             dedupeKey: `notification-issue:${issue.id}`,
           },
-          superadminIds,
+          outletStaffIds,
         );
         await this.notificationIssuesRepository.update(issue.id, {
           notificationId: issueNotification.id,
@@ -188,14 +193,6 @@ export class NotificationsService {
       }
     }
     return this.create({ ...input, outletId }, recipientUserIds);
-  }
-
-  private async getAllSuperadminIds(): Promise<number[]> {
-    const users = await this.usersRepository.find({
-      where: { isSuperadmin: true },
-      select: { id: true },
-    });
-    return users.map((user) => user.id);
   }
 
   /**
