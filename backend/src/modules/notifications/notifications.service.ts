@@ -400,19 +400,55 @@ export class NotificationsService {
   async existsRecent(
     outletId: number,
     type: Notification['type'],
-    marker: string,
+    marker: string | string[],
     sinceMinutesAgo: number,
   ): Promise<boolean> {
     const since = new Date(Date.now() - sinceMinutesAgo * 60_000);
+    const markerPatterns = Array.isArray(marker) ? marker : [marker];
     const count = await this.notificationsRepository
       .createQueryBuilder('notification')
       .where('notification.outlet_id = :outletId', { outletId })
       .andWhere('notification.type = :type', { type })
-      .andWhere('notification.data LIKE :marker', { marker: `%${marker}%` })
+      .andWhere(
+        `(${markerPatterns.map((_, index) => `notification.data LIKE :marker${index}`).join(' OR ')})`,
+        Object.fromEntries(markerPatterns.map((value, index) => [`marker${index}`, `%${value}%`])),
+      )
       .andWhere('notification.created_at >= :since', { since })
       .andWhere('notification.archived_at IS NULL')
       .getCount();
     return count > 0;
+  }
+
+  /** Keeps the newest copy of a repeated condition alert and archives older copies. */
+  async archiveOlderDuplicatesByMarker(
+    outletId: number,
+    type: Notification['type'],
+    marker: string | string[],
+  ): Promise<number> {
+    const markerPatterns = Array.isArray(marker) ? marker : [marker];
+    const matching = await this.notificationsRepository
+      .createQueryBuilder('notification')
+      .select(['notification.id'])
+      .where('notification.outlet_id = :outletId', { outletId })
+      .andWhere('notification.type = :type', { type })
+      .andWhere(
+        `(${markerPatterns.map((_, index) => `notification.data LIKE :marker${index}`).join(' OR ')})`,
+        Object.fromEntries(markerPatterns.map((value, index) => [`marker${index}`, `%${value}%`])),
+      )
+      .andWhere('notification.archived_at IS NULL')
+      .orderBy('notification.created_at', 'DESC')
+      .addOrderBy('notification.id', 'DESC')
+      .getMany();
+    const duplicateIds = matching.slice(1).map((notification) => notification.id);
+    if (duplicateIds.length === 0) return 0;
+    const result = await this.notificationsRepository
+      .createQueryBuilder()
+      .update(Notification)
+      .set({ archivedAt: () => 'CURRENT_TIMESTAMP' })
+      .where('id IN (:...duplicateIds)', { duplicateIds })
+      .andWhere('archived_at IS NULL')
+      .execute();
+    return result.affected ?? duplicateIds.length;
   }
 
   /**
