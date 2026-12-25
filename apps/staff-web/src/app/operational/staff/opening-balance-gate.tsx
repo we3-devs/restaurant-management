@@ -47,12 +47,6 @@ export function OpeningBalanceGate({ required }: { required: boolean }) {
   if (!outletId) return null
   return (
     <>
-      {missingBalance && dismissed && (
-        <div className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-lg items-center justify-between gap-3 rounded-lg border border-amber-500/50 bg-background p-3 text-sm shadow-lg">
-          <span>Today’s opening cash balance is still required.</span>
-          <Button size="sm" onClick={() => setDismissed(false)}>Set now</Button>
-        </div>
-      )}
       <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) { setDismissed(true); setManuallyOpened(false) } }}>
       <DialogContent>
         <DialogHeader>

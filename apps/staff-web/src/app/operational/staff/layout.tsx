@@ -12,6 +12,7 @@ import { StaffTabBar } from "./staff-tab-bar"
 import { StaffOfflineBanner } from "./staff-offline-banner"
 import { OpeningBalanceGate } from "./opening-balance-gate"
 import { isStaffRouteBlockedForRole, staffRoutePermissions } from "./nav-items"
+import { OperationalBreadcrumbs } from "../operational-breadcrumbs"
 
 /**
  * Mobile-first shell for kitchen/waiter staff — separate from
@@ -58,6 +59,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
             <StaffHeader />
             <StaffOfflineBanner />
             <main className={`flex min-h-0 flex-1 flex-col p-3 ${pathname.startsWith("/operational/staff/tables") || pathname.startsWith("/operational/staff/transactions") ? "overflow-hidden" : "overflow-y-auto"}`}>
+              <OperationalBreadcrumbs />
               {allowed ? children : <AccessDenied />}
             </main>
             <StaffTabBar />

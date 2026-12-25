@@ -21,6 +21,9 @@ export class CustomerResponseDto {
 
   @ApiProperty()
   createdAt: Date;
+
+  @ApiPropertyOptional({ description: 'Total completed order value less refunds, scoped to accessible outlets' })
+  spent?: number;
 }
 
 export class CustomerOutletResponseDto {

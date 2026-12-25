@@ -1099,8 +1099,26 @@ export class OrdersService {
     if (dto.status === 'completed' && order.customerId) {
       try {
         const loyaltySettings = await this.settingsService.getLoyaltySettings();
+        const hasEarningTiers = Array.isArray(loyaltySettings.earningTiers);
+        const earningTiers = hasEarningTiers
+          ? (loyaltySettings.earningTiers as Array<{
+              minSpend: number;
+              maxSpend: number | null;
+              pointsPerCurrencyUnit: number;
+            }>)
+          : [];
+        // Tier boundaries are whole rupees (e.g. 1–1,000), while order totals
+        // may include paisa. Use the whole-rupee spend to choose a tier.
+        const tierSpend = Math.floor(Number(order.grandTotal));
+        const matchingTier = earningTiers.find((tier) =>
+          tierSpend >= Number(tier.minSpend) &&
+          (tier.maxSpend === null || tierSpend <= Number(tier.maxSpend)),
+        );
+        // Keep legacy behavior for tenants that have not saved earning tiers yet.
         const pointsPerCurrencyUnit = Number(
-          loyaltySettings.pointsPerCurrencyUnit ?? 0,
+          hasEarningTiers
+            ? matchingTier?.pointsPerCurrencyUnit ?? 0
+            : loyaltySettings.pointsPerCurrencyUnit ?? 0,
         );
         const pointsToEarn = Math.floor(order.grandTotal * pointsPerCurrencyUnit);
         if (pointsToEarn > 0) {

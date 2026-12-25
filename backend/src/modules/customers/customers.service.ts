@@ -22,6 +22,7 @@ import { UpdateCustomerOutletDto } from './dto/update-customer-outlet.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CustomerOutlet } from './entities/customer-outlet.entity';
 import { Customer, CustomerAddress } from './entities/customer.entity';
+import { Order } from '../orders/entities/order.entity';
 
 /**
  * The staff-facing API/UI only ever edits a single free-text "address" —
@@ -59,6 +60,8 @@ export class CustomersService {
     private readonly customersRepository: Repository<Customer>,
     @InjectRepository(CustomerOutlet)
     private readonly customerOutletsRepository: Repository<CustomerOutlet>,
+    @InjectRepository(Order)
+    private readonly ordersRepository: Repository<Order>,
     private readonly outletsService: OutletsService,
     private readonly loyaltyService: LoyaltyService,
     private readonly settingsService: SettingsService,
@@ -104,8 +107,34 @@ export class CustomersService {
       .take(limit)
       .getManyAndCount();
 
+    const spentByCustomer = new Map<number, number>();
+    if (customers.length > 0) {
+      const spendQuery = this.ordersRepository
+        .createQueryBuilder('order')
+        .select('order.customerId', 'customerId')
+        .addSelect('COALESCE(SUM(order.grandTotal - order.refundedAmount), 0)', 'spent')
+        .where('order.customerId IN (:...customerIds)', {
+          customerIds: customers.map((customer) => customer.id),
+        })
+        .andWhere("order.status = 'completed'")
+        .groupBy('order.customerId');
+      if (outletId !== undefined) {
+        spendQuery.andWhere('order.outletId = :spendOutletId', { spendOutletId: outletId });
+      } else if (accessibleOutletIds !== 'ALL') {
+        spendQuery.andWhere('order.outletId IN (:...spendOutletIds)', {
+          spendOutletIds: accessibleOutletIds,
+        });
+      }
+      const spendRows = await spendQuery.getRawMany<{ customerId: string; spent: string }>();
+      for (const row of spendRows) {
+        spentByCustomer.set(Number(row.customerId), Number(row.spent) || 0);
+      }
+    }
+
     return {
-      data: customers.map((customer) => this.toResponse(customer)),
+      data: customers.map((customer) =>
+        this.toResponse(customer, spentByCustomer.get(customer.id) ?? 0),
+      ),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 },
     };
   }
@@ -329,7 +358,7 @@ export class CustomersService {
     return result;
   }
 
-  private toResponse(customer: Customer): CustomerResponseDto {
+  private toResponse(customer: Customer, spent?: number): CustomerResponseDto {
     return {
       id: customer.id,
       name: customer.name,
@@ -338,6 +367,7 @@ export class CustomersService {
       address: primaryAddressLine1(customer.addresses),
       isActive: customer.isActive,
       createdAt: customer.createdAt,
+      ...(spent === undefined ? {} : { spent }),
     };
   }
 

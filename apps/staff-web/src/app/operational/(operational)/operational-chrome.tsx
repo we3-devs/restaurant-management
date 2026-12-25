@@ -16,6 +16,7 @@ import { Separator } from "@rms/ui/separator"
 import { visibleNavGroups } from "./nav-items"
 import { OperatingStatusBadge } from "@rms/ui/operating-status-badge"
 import { RegisterOperationalServiceWorker } from "../../register-operational-sw"
+import { OperationalBreadcrumbs } from "../operational-breadcrumbs"
 
 /**
  * Client component so visibleNavGroups() (whose result embeds Lucide icon
@@ -58,7 +59,10 @@ export function OperationalChrome({
                 <UserMenu />
               </div>
             </header>
-            <main className="flex flex-1 flex-col p-4 sm:p-6">{allowed ? children : <AccessDenied />}</main>
+            <main className="flex flex-1 flex-col p-4 sm:p-6">
+              <OperationalBreadcrumbs />
+              {allowed ? children : <AccessDenied />}
+            </main>
           </div>
         </AppSidebarShell>
       </div>

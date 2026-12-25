@@ -77,7 +77,14 @@ export const reservationSettingsSchema = z.object({
 
 export type ReservationSettingsInput = z.infer<typeof reservationSettingsSchema>
 
+export const loyaltyEarningTierSchema = z.object({
+  minSpend: z.number().min(0),
+  maxSpend: z.number().min(0).nullable(),
+  pointsPerCurrencyUnit: z.number().min(0),
+})
+
 export const loyaltySettingsSchema = z.object({
+  earningTiers: z.array(loyaltyEarningTierSchema).optional(),
   pointsPerCurrencyUnit: z.number().optional(),
   minRedemptionPoints: z.number().optional(),
   maxRedemptionPercent: z.number().optional(),

@@ -106,6 +106,11 @@ const CATEGORY_DEFAULTS: Record<SettingsCategory, Record<string, unknown>> = {
     maxAdvanceBookingDays: 30,
   },
   loyalty: {
+    earningTiers: [
+      { minSpend: 1, maxSpend: 1000, pointsPerCurrencyUnit: 0.1 },
+      { minSpend: 1001, maxSpend: 10000, pointsPerCurrencyUnit: 0.2 },
+      { minSpend: 10001, maxSpend: null, pointsPerCurrencyUnit: 0.3 },
+    ],
     pointsPerCurrencyUnit: 1,
     minRedemptionPoints: 100,
     maxRedemptionPercent: 50,

@@ -20,7 +20,6 @@ import { TableSkeleton } from "@rms/ui/skeletons"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rms/ui/table"
 import { useDelayedLoading } from "@rms/ui/use-delayed-loading"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
-import { useLoyaltyAccount } from "@rms/api-client/hooks/use-loyalty"
 import {
   useCreateCustomer,
   useCustomerOutlets,
@@ -44,13 +43,16 @@ export default function StaffCustomersPage() {
   const customers = data?.data ?? []
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">Customers</h1>
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2">
+          <h1 className="text-lg font-semibold">Customers</h1>
+          {data && <span className="text-xs text-muted-foreground">{data.meta.total} total</span>}
+        </div>
         <NewCustomerDialog />
       </div>
 
-      <div className="relative">
+      <div className="relative w-full max-w-lg">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={search}
@@ -60,7 +62,7 @@ export default function StaffCustomersPage() {
         />
       </div>
 
-      {showSkeleton && <TableSkeleton rows={8} columns={3} />}
+      {showSkeleton && <TableSkeleton rows={8} columns={5} />}
       {!showSkeleton && customers.length === 0 && (
         <p className="py-10 text-center text-sm text-muted-foreground">
           {search ? "No customers match your search." : "No customers yet."}
@@ -68,20 +70,24 @@ export default function StaffCustomersPage() {
       )}
 
       {!showSkeleton && customers.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Loyalty points</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {customers.map((customer) => (
-              <CustomerRow key={customer.id} customer={customer} onSelect={() => setSelected(customer)} />
-            ))}
-          </TableBody>
-        </Table>
+        <div className="overflow-x-auto rounded-xl border bg-card/30">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="min-w-48">Customer</TableHead>
+                <TableHead className="min-w-56">Contact</TableHead>
+                <TableHead className="whitespace-nowrap">Spent</TableHead>
+                <TableHead>Visits</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {customers.map((customer) => (
+                <CustomerRow key={customer.id} customer={customer} onSelect={() => setSelected(customer)} />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
 
       {selected && <CustomerDetailDialog customer={selected} onClose={() => setSelected(null)} />}
@@ -90,12 +96,22 @@ export default function StaffCustomersPage() {
 }
 
 function CustomerRow({ customer, onSelect }: { customer: Customer; onSelect: () => void }) {
-  const { data: loyalty } = useLoyaltyAccount(customer.id)
+  const { outletId } = useActiveOutlet()
+  const { data: outlets } = useCustomerOutlets(customer.id)
+  const visitCount = outlets?.find((outlet) => outlet.outletId === outletId)?.visitCount ?? 0
 
   return (
     <TableRow className="cursor-pointer" onClick={onSelect}>
       <TableCell className="font-medium">{customer.name}</TableCell>
-      <TableCell>{loyalty?.currentPoints ?? 0}</TableCell>
+      <TableCell>
+        <div className="space-y-0.5 text-sm">
+          {customer.phone && <p>{customer.phone}</p>}
+          {customer.email && <p className="text-xs text-muted-foreground">{customer.email}</p>}
+          {!customer.phone && !customer.email && <span className="text-muted-foreground">—</span>}
+        </div>
+      </TableCell>
+      <TableCell className="tabular-nums">Rs. {Number(customer.spent ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>
+      <TableCell className="tabular-nums">{visitCount.toLocaleString()}</TableCell>
       <TableCell>
         <Badge variant={customer.isActive ? "secondary" : "destructive"}>
           {customer.isActive ? "active" : "inactive"}
@@ -178,7 +194,6 @@ function NewCustomerDialog() {
 
 function CustomerDetailDialog({ customer, onClose }: { customer: Customer; onClose: () => void }) {
   const { outletId } = useActiveOutlet()
-  const { data: loyalty } = useLoyaltyAccount(customer.id)
   const { data: outlets } = useCustomerOutlets(customer.id)
   const updateCustomer = useUpdateCustomer(customer.id)
   const visit = outlets?.find((o) => o.outletId === outletId)
@@ -216,8 +231,8 @@ function CustomerDetailDialog({ customer, onClose }: { customer: Customer; onClo
         </DialogHeader>
         <div className="space-y-3">
           <div className="flex items-center justify-between rounded-lg border border-input p-2 text-sm">
-            <span className="text-muted-foreground">Loyalty points</span>
-            <span className="font-medium">{loyalty?.currentPoints ?? 0}</span>
+            <span className="text-muted-foreground">Spent</span>
+            <span className="font-medium">Rs. {Number(customer.spent ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
           <div className="flex items-center justify-between rounded-lg border border-input p-2 text-sm">
             <span className="text-muted-foreground">Visits at this outlet</span>
