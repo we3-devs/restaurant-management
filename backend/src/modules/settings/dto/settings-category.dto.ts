@@ -242,15 +242,15 @@ export class ReservationSettingsDto {
 export class LoyaltyEarningTierDto {
   @ApiPropertyOptional({ description: 'Inclusive minimum order total for this earning rate' })
   @Type(() => Number)
-  @IsNumber()
-  @Min(0)
+  @IsInt()
+  @Min(1)
   minSpend!: number;
 
   @ApiPropertyOptional({ description: 'Inclusive maximum order total, or null for no upper limit', nullable: true })
   @ValidateIf((_object, value) => value !== null)
   @Type(() => Number)
-  @IsNumber()
-  @Min(0)
+  @IsInt()
+  @Min(1)
   maxSpend!: number | null;
 
   @Type(() => Number)

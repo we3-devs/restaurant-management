@@ -37,6 +37,38 @@ function isValidTimezone(value: string): boolean {
   }
 }
 
+function hasValidLoyaltyEarningTiers(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length === 0) return true;
+  let expectedMinSpend = 1;
+  for (let index = 0; index < value.length; index += 1) {
+    const tier = value[index] as {
+      minSpend?: unknown;
+      maxSpend?: unknown;
+      pointsPerCurrencyUnit?: unknown;
+    };
+    if (
+      typeof tier.minSpend !== 'number' ||
+      !Number.isInteger(tier.minSpend) ||
+      tier.minSpend !== expectedMinSpend ||
+      typeof tier.pointsPerCurrencyUnit !== 'number' ||
+      !Number.isFinite(tier.pointsPerCurrencyUnit) ||
+      tier.pointsPerCurrencyUnit < 0
+    ) {
+      return false;
+    }
+    if (tier.maxSpend === null) return index === value.length - 1;
+    if (
+      typeof tier.maxSpend !== 'number' ||
+      !Number.isInteger(tier.maxSpend) ||
+      tier.maxSpend < tier.minSpend
+    ) {
+      return false;
+    }
+    expectedMinSpend = tier.maxSpend + 1;
+  }
+  return false;
+}
+
 const CATEGORIES: SettingsCategory[] = [
   'business',
   'pos',
@@ -250,6 +282,16 @@ export class SettingsService {
       ) {
         throw new BadRequestException('timezone must be a valid IANA timezone');
       }
+    }
+
+    if (
+      category === 'loyalty' &&
+      validatedDto.earningTiers !== undefined &&
+      !hasValidLoyaltyEarningTiers(validatedDto.earningTiers)
+    ) {
+      throw new BadRequestException(
+        'earningTiers must start at Rs. 1, use consecutive non-overlapping integer ranges, and end with an unlimited tier',
+      );
     }
 
     let row = await this.settingsRepository.findOne({ where: { category, tenantId } });

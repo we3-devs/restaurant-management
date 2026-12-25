@@ -70,13 +70,8 @@ export default function StaffTransactionsPage() {
   const expenses = useExpenses(outletId, date)
   const regularExpenses = (expenses.data ?? []).filter((item) => item.kind !== "refund")
   const expenseTotal = regularExpenses.reduce((sum, item) => sum + Number(item.amount), 0)
-  const paymentRows = method === "all" && data ? data.data : (dailyTotals?.data ?? [])
-  const paymentsByMethod = paymentRows.reduce<Record<string, number>>((totals, transaction) => {
-    const sign = transaction.type === "refund" ? -1 : 1
-    totals[transaction.method] = (totals[transaction.method] ?? 0) + sign * Number(transaction.amount)
-    return totals
-  }, {})
-  const paymentTotal = Object.values(paymentsByMethod).reduce((sum, amount) => sum + amount, 0)
+  const paymentsByMethod = dailyTotals?.summary?.byMethod ?? {}
+  const paymentTotal = dailyTotals?.summary?.totalAmount ?? 0
   const ledgerRows = [
     ...(data?.data ?? []).map((transaction) => ({ kind: "transaction" as const, transaction, at: transaction.paidAt })),
     ...regularExpenses
@@ -120,11 +115,11 @@ export default function StaffTransactionsPage() {
           const value = methodTotal + openingCash
           return <Metric key={item.key} label={item.label} value={dailyTotals ? money(value) : "—"} />
         })}
-        <Metric label="Expenses" value={`−${money(expenseTotal)}`} negative />
-        <Metric label="Net total" value={dailyTotals ? money(paymentTotal + (dailyTotals.openingBalance ?? 0) - expenseTotal) : "—"} />
+        <Metric label="Expenses" value={expenses.isLoading ? "—" : `−${money(expenseTotal)}`} negative />
+        <Metric label="Net total" value={dailyTotals && !expenses.isLoading ? money(paymentTotal + (dailyTotals.openingBalance ?? 0) - expenseTotal) : "—"} />
       </section>
 
-      {showExpenseForm && <form className="grid shrink-0 gap-2 rounded-lg border bg-card p-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => { event.preventDefault(); if (!outletId || !category) return; createExpense.mutate({ expenseDate: businessToday(), category, description, amount: Number(amount), method: expenseMethod as "cash" | "card" | "online" | "other" }, { onSuccess: () => { setCategory(""); setDescription(""); setAmount(""); setShowExpenseForm(false) } }) }}>
+      {showExpenseForm && <form className="grid shrink-0 gap-2 rounded-lg border bg-card p-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => { event.preventDefault(); if (!outletId || !category) return; createExpense.mutate({ expenseDate: date, category, description, amount: Number(amount), method: expenseMethod as "cash" | "card" | "online" | "other" }, { onSuccess: () => { setCategory(""); setDescription(""); setAmount(""); setShowExpenseForm(false) } }) }}>
         <Select value={category} onValueChange={(value) => value && setCategory(value)}><SelectTrigger aria-label="Expense category"><SelectValue placeholder="Select expense category *" /></SelectTrigger><SelectContent>{EXPENSE_CATEGORIES.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
         <Input aria-label="Expense description" placeholder="Description" value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={500} />
         <Input aria-label="Expense amount" type="number" min="0.01" step="0.01" placeholder="Amount" value={amount} onChange={(event) => setAmount(event.target.value)} required />
