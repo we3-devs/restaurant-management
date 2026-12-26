@@ -88,12 +88,12 @@ export function MobileTicketCard({
   return (
     <Card
       className={cn(
-        "gap-4 overflow-hidden rounded-2xl border-0 p-0 shadow-sm ring-1 ring-border/70",
+        "shrink-0 gap-3 overflow-hidden rounded-2xl border-0 p-0 shadow-sm ring-1 ring-border/70 lg:gap-2",
         stage === "ready" && "ring-2 ring-emerald-500/40",
         stage === "preparing" && "ring-2 ring-sky-500/25",
       )}
     >
-      <div className="flex items-start justify-between gap-2 border-b bg-muted/30 px-4 py-3">
+      <div className="flex items-start justify-between gap-2 border-b bg-muted/30 px-4 py-3 lg:px-3 lg:py-2">
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-1.5">
             <p className="text-base font-semibold leading-tight">{tableName ?? "Takeaway"}</p>
@@ -116,11 +116,11 @@ export function MobileTicketCard({
         </Badge>
       </div>
 
-      <ul className="space-y-2 px-4">
+      <ul className="space-y-2 px-4 pb-4 lg:space-y-1.5 lg:px-3 lg:pb-3">
         {items.map((item) => (
           <li
             key={item.id}
-            className="flex items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2.5"
+            className="flex items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2.5 lg:px-2.5 lg:py-1.5"
           >
             <div className="flex min-w-0 items-center gap-1.5">
               <ItemStatusIcon status={item.status} />
@@ -138,7 +138,7 @@ export function MobileTicketCard({
               <Button
                 size="icon"
                 variant="ghost"
-                className="size-10"
+                className="size-10 lg:size-8"
                 disabled={recall.isPending}
                 onClick={() => recall.mutate({ ticketId: ticket.id, itemId: item.id })}
                 aria-label="Recall item"
@@ -150,7 +150,7 @@ export function MobileTicketCard({
               <Button
                 size="icon"
                 variant="ghost"
-                className="size-10"
+                className="size-10 lg:size-8"
                 disabled={updateStatus.isPending}
                 onClick={() => setItemToCancel(item)}
                 aria-label="Cancel item"
@@ -180,10 +180,10 @@ export function MobileTicketCard({
       </AlertDialog>
 
       {canManage && (stage === "incoming" || (stage === "preparing" && canMarkReady) || canCancel) && (
-        <div className="flex items-center gap-2 px-4 pb-4">
+        <div className="flex items-center gap-2 px-4 pb-4 lg:px-3 lg:pb-3">
           {stage === "incoming" && (
             <Button
-              className="h-14 flex-1 text-base"
+              className="h-14 flex-1 text-base lg:h-11 lg:text-sm"
               disabled={start.isPending}
               onClick={() => start.mutate(ticket.id)}
             >
@@ -193,7 +193,7 @@ export function MobileTicketCard({
           )}
           {stage === "preparing" && canMarkReady && (
             <Button
-              className="h-14 flex-1 text-base"
+              className="h-14 flex-1 text-base lg:h-11 lg:text-sm"
               variant="outline"
               disabled={markReady.isPending}
               onClick={() => markReady.mutate(ticket.id)}
@@ -204,7 +204,7 @@ export function MobileTicketCard({
           )}
           {stage === "ready" && (
             <Button
-              className="h-14 flex-1 text-base"
+              className="h-14 flex-1 text-base lg:h-11 lg:text-sm"
               variant="secondary"
               disabled={markServed.isPending}
               onClick={() => markServed.mutate(ticket.id)}
@@ -217,7 +217,7 @@ export function MobileTicketCard({
             <Button
               size="icon"
               variant="ghost"
-              className="size-14"
+              className="size-14 lg:size-11"
               disabled={cancelTicket.isPending}
               onClick={() => setCancelConfirmOpen(true)}
               aria-label="Cancel ticket"
