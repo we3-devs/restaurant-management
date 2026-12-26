@@ -99,7 +99,7 @@ function TicketCard({
   return (
     <Card
       className={cn(
-        "gap-3 p-3",
+        "shrink-0 gap-3 p-3",
         stage === "ready" && "ring-2 ring-emerald-500/40",
         stage === "preparing" && "ring-1 ring-sky-500/30",
       )}

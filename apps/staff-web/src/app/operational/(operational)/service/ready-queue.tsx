@@ -29,7 +29,7 @@ export function ReadyQueue({ outletId }: { outletId: number }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="grid grid-cols-1 gap-3 px-0.5 pb-8 pt-2 lg:grid-cols-2">
       {groups.map((group) => (
         <ReadyGroupCard key={group.orderId} group={group} now={now} outletId={outletId} />
       ))}

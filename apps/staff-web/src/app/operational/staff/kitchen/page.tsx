@@ -75,72 +75,64 @@ export default function StaffKitchenPage() {
     return buckets
   }, [stationFiltered])
 
-  const visibleTickets = grouped[stage]
-  const stageFilters = isKitchenStaff ? STAGE_FILTERS.filter((filter) => filter.stage !== "ready") : STAGE_FILTERS
-  const visibleActiveCount = stageFilters.reduce((count, filter) => count + grouped[filter.stage].length, 0)
+  const stageFilters = STAGE_FILTERS.filter((filter) => filter.stage !== "ready")
+  const visibleStage = stage === "ready" ? "incoming" : stage
+  const visibleTickets = grouped[visibleStage]
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {visibleActiveCount > 0 && (
-        <div className="flex justify-end">
-          <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs">
-            {visibleActiveCount} active
-          </Badge>
-        </div>
-      )}
-
       {!effectiveOutletId ? (
         <p className="text-sm text-muted-foreground">Select an outlet to start.</p>
       ) : showSkeleton ? (
         <ListSkeleton count={6} />
       ) : (
         <>
-          {visibleStations.length > 1 && (
-            <div className="flex flex-wrap gap-1.5">
-              <Button size="sm" className="h-9" variant={station === "all" ? "default" : "ghost"} onClick={() => setStation("all")}>
-                {isKitchenStaff ? "All assigned stations" : "All stations"}
-              </Button>
-              {visibleStations.map((s) => (
-                <Button
-                  key={s.id}
-                  size="sm"
-                  className="h-9"
-                  variant={station === String(s.id) ? "default" : "ghost"}
-                  onClick={() => setStation(String(s.id))}
-                >
-                  {s.name}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {visibleStations.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                <Button size="sm" className="h-9" variant={station === "all" ? "default" : "ghost"} onClick={() => setStation("all")}>
+                  {isKitchenStaff ? "All assigned stations" : "All stations"}
                 </Button>
-              ))}
-            </div>
-          )}
+                {visibleStations.map((s) => (
+                  <Button
+                    key={s.id}
+                    size="sm"
+                    className="h-9"
+                    variant={station === String(s.id) ? "default" : "ghost"}
+                    onClick={() => setStation(String(s.id))}
+                  >
+                    {s.name}
+                  </Button>
+                ))}
+              </div>
+            )}
 
-          <div className="rounded-xl border bg-muted/40 p-1.5 shadow-sm">
-            <div className={`grid gap-1.5 ${stageFilters.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
-            {stageFilters.map((filter) => (
-              <button
-                key={filter.stage}
-                type="button"
-                onClick={() => setStage(filter.stage)}
-                aria-pressed={stage === filter.stage}
-                className={`flex min-h-12 items-center justify-between gap-2 rounded-lg px-3 text-sm font-semibold transition-all ${
-                  stage === filter.stage
-                    ? "bg-background text-foreground shadow-sm ring-1 ring-border"
-                    : "text-muted-foreground hover:bg-background/70"
-                }`}
-              >
-                <span className="flex items-center gap-1.5">
-                  <span className={`size-2 rounded-full ${filter.dot}`} />
-                  {filter.label}
-                </span>
-                <Badge variant="outline" className="text-[10px]">
-                  {grouped[filter.stage].length}
-                </Badge>
-              </button>
-            ))}
+            <div className="ml-auto flex w-fit max-w-full flex-wrap gap-1 rounded-lg border bg-muted/40 p-1">
+              {stageFilters.map((filter) => (
+                <button
+                  key={filter.stage}
+                  type="button"
+                  onClick={() => setStage(filter.stage)}
+                  aria-pressed={visibleStage === filter.stage}
+                  className={`flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition-all ${
+                    visibleStage === filter.stage
+                      ? "bg-background text-foreground shadow-sm ring-1 ring-border"
+                      : "text-muted-foreground hover:bg-background/70"
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <span className={`size-2 rounded-full ${filter.dot}`} />
+                    {filter.label}
+                  </span>
+                  <Badge variant={visibleStage !== filter.stage && grouped[filter.stage].length > 0 ? "destructive" : "outline"} className="text-[10px]">
+                    {grouped[filter.stage].length}
+                  </Badge>
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+          <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto px-0.5 pb-8 pt-2 lg:grid-cols-2 2xl:grid-cols-3">
             {visibleTickets.length === 0 ? (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center">
                 <ChefHatIcon className="size-8 text-muted-foreground" />
