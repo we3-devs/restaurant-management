@@ -38,7 +38,7 @@ import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
 import { KITCHEN_TICKET_PRIORITIES } from "@rms/validators/kitchen-tickets"
 import { cn } from "@rms/ui/cn"
 import { ItemStatusIcon } from "@rms/api-client/kitchen/item-status-icon"
-import { elapsedMinutes, formatTime, ticketStage, type TicketStage } from "@rms/api-client/kitchen/ticket-stage"
+import { elapsedMinutes, formatTime, hasActiveKitchenItems, ticketStage, type TicketStage } from "@rms/api-client/kitchen/ticket-stage"
 
 const COLUMNS: { stage: TicketStage; label: string; dot: string }[] = [
   { stage: "incoming", label: "Incoming", dot: "bg-amber-500" },
@@ -297,7 +297,7 @@ export default function KitchenPage() {
   const { data, isLoading } = useKdsBootstrap(effectiveOutletId)
   const showSkeleton = useDelayedLoading(isLoading)
 
-  const tickets = useMemo(() => data?.tickets ?? [], [data])
+  const tickets = useMemo(() => (data?.tickets ?? []).filter(hasActiveKitchenItems), [data])
   const stations = data?.stations ?? []
   // The bootstrap API already returns the caller's authorized stations.
   const visibleStations = stations
