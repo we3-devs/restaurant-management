@@ -11,7 +11,7 @@ import { useCurrentUser } from "@rms/auth/current-user-context"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
 import { useKitchenRealtime } from "@rms/api-client/hooks/use-kitchen-realtime"
 import { useKdsBootstrap, type KitchenTicket } from "@rms/api-client/hooks/use-kitchen-tickets"
-import { ticketStage, type TicketStage } from "@rms/api-client/kitchen/ticket-stage"
+import { hasActiveKitchenItems, ticketStage, type TicketStage } from "@rms/api-client/kitchen/ticket-stage"
 import { useWakeLock } from "@rms/api-client/kitchen/use-wake-lock"
 import { MobileTicketCard } from "./mobile-ticket-card"
 
@@ -43,7 +43,7 @@ export default function StaffKitchenPage() {
   const { data, isLoading } = useKdsBootstrap(effectiveOutletId)
   const showSkeleton = useDelayedLoading(isLoading)
 
-  const tickets = useMemo(() => data?.tickets ?? [], [data])
+  const tickets = useMemo(() => (data?.tickets ?? []).filter(hasActiveKitchenItems), [data])
   const stations = data?.stations ?? []
   // The bootstrap API already returns the caller's authorized stations. Do
   // not apply a second client-side department-context filter here; a stale or

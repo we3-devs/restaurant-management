@@ -42,6 +42,11 @@ export function RealtimeInvalidationProvider() {
       for (const idStr of outletIds.split(",")) {
         socket.emit("subscribe-outlet", { outletId: Number(idStr) })
       }
+      // The staff PWA persists its query cache indefinitely and disables
+      // polling. Events missed while the socket was disconnected therefore
+      // need a small reconciliation fetch when it reconnects.
+      queryClient.invalidateQueries({ queryKey: RESOURCE_QUERY_MAP.dining_tables[0] })
+      queryClient.invalidateQueries({ queryKey: RESOURCE_QUERY_MAP.table_sessions[0] })
     }
     const invalidate = (payload: ResourceChangedPayload) => {
       // The server normally scopes outlet events by room. Keep this guard as

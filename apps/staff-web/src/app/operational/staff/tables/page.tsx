@@ -23,19 +23,22 @@ const BASE_PATH = "/operational/staff/tables"
 function TableEntry({ table, session, onSelect, onMore }: { table: import("@rms/api-client/hooks/use-dining-tables").DiningTable; session?: TableSession; onSelect: () => void; onMore: () => void }) {
   const guestCount = session?.guestCount ?? 0
   const customerName = session?.customer?.name ?? session?.customers?.map((customer) => customer.name).filter(Boolean).join(", ")
-  const statusStyle = table.status === "occupied"
+  // An active table session is the live source of occupancy. Keep the card
+  // coherent if a dining-table status update was missed or arrived late.
+  const status = session ? "occupied" : table.status
+  const statusStyle = status === "occupied"
     ? "border-red-500/60 bg-red-500/10 text-red-600 dark:text-red-400"
-    : table.status === "available"
+    : status === "available"
       ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-      : table.status === "reserved"
+      : status === "reserved"
         ? "border-amber-500/60 bg-amber-500/10 text-amber-600 dark:text-amber-400"
         : "border-border bg-card text-foreground"
 
   return <div className={`w-fit min-w-36 max-w-56 flex-none overflow-hidden rounded-lg border-2 ${statusStyle}`}>
     <button type="button" onClick={onSelect} className="flex h-32 w-full flex-col items-center justify-center gap-1 px-3 py-3 text-center hover:bg-black/5">
       <span className="max-w-full truncate text-sm font-semibold">{table.name}</span>
-      <span className="text-xs capitalize">{table.status}</span>
-      {table.status === "occupied" && <span className="max-w-full truncate text-xs">{customerName || "Walk-in"}</span>}
+      <span className="text-xs capitalize">{status}</span>
+      {status === "occupied" && <span className="max-w-full truncate text-xs">{customerName || "Walk-in"}</span>}
       <span className="text-sm tabular-nums">{guestCount}/{table.capacity}</span>
     </button>
     <button type="button" aria-label={`Table actions for ${table.name}`} onClick={onMore} className="flex h-11 w-full items-center justify-center gap-2 border-t border-current/20 bg-black/5 text-sm font-medium hover:bg-black/10"><MoreHorizontalIcon className="size-4" /></button>
