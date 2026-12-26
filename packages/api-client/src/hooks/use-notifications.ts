@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner"
 import { apiClient } from "../client"
 import { acquireKdsSocket, releaseKdsSocket, useKdsSocketConnected } from "../realtime/kds-socket"
+import { useQueryPollingEnabled } from "../query-provider"
 import { playNewOrderSound, playNotificationChime } from "../realtime/notification-sound"
 import { queryKeys } from "../query-keys"
 import { toQueryString, type PaginatedResponse } from "../types"
@@ -23,6 +24,21 @@ const NEW_ORDER_NOTIFICATION_TYPES: NotificationType[] = ["order_sent", "guest_o
 // generic chime rather than getting its own audio file — but still gated by
 // its own admin-configurable on/off toggle (enableCheckInSound).
 const CHECK_IN_NOTIFICATION_TYPES: NotificationType[] = ["guest_checked_in"]
+
+// Multiple API instances can emit the same persisted event during a retry.
+// Keep one client-side delivery per notification id so it produces one toast.
+const recentlyHandledNotificationIds = new Map<string, number>()
+
+function isDuplicateNotificationEvent(outletId: number, id: number): boolean {
+  const now = Date.now()
+  for (const [key, handledAt] of recentlyHandledNotificationIds) {
+    if (handledAt < now - 5 * 60_000) recentlyHandledNotificationIds.delete(key)
+  }
+  const key = `${outletId}:${id}`
+  if (recentlyHandledNotificationIds.has(key)) return true
+  recentlyHandledNotificationIds.set(key, now)
+  return false
+}
 
 export interface AppNotification {
   id: number
@@ -57,6 +73,7 @@ export interface ListNotificationsParams {
 export function useNotifications(params: ListNotificationsParams) {
   const { outletId, ...rest } = params
   const realtimeConnected = useKdsSocketConnected()
+  const pollingEnabled = useQueryPollingEnabled()
 
   return useQuery({
     queryKey: queryKeys.notifications.list(params),
@@ -70,7 +87,7 @@ export function useNotifications(params: ListNotificationsParams) {
     // useNotificationsRealtime never connects or drops silently — without
     // this, the bell only ever refreshes on mount (refetchOnWindowFocus/
     // refetchOnReconnect are both off globally, see query-provider.tsx).
-    refetchInterval: realtimeConnected ? false : 60_000,
+    refetchInterval: pollingEnabled && !realtimeConnected ? 60_000 : false,
   })
 }
 
@@ -211,6 +228,7 @@ export function useNotificationsRealtime(
 
     const socket = acquireKdsSocket()
     const onNotificationCreated = (notification: AppNotification) => {
+      if (isDuplicateNotificationEvent(notification.outletId, notification.id)) return
       invalidate()
       const isSelf = currentUserId !== undefined && notification.actorUserId === currentUserId
       if (!showToast || (isSelf && !TOAST_EVEN_IF_SELF.includes(notification.type))) {

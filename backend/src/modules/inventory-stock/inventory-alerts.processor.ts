@@ -73,12 +73,21 @@ export class InventoryAlertsProcessor {
 
     let notified = 0;
     for (const row of rows) {
+      // PostgreSQL returns bigint ids as strings from raw queries. Normalize
+      // before writing the marker and JSON payload so existsRecent searches
+      // for the exact representation stored in notification.data.
+      const ingredientId = Number(row.ingredientId);
       const quantity = Number(row.quantity);
       const minimumStock = Number(row.minimumStock);
       const reorderLevel = Number(row.reorderLevel);
       const outOfStock = quantity <= 0;
       const type = outOfStock ? 'out_of_stock' : 'low_stock';
-      const marker = `"ingredientId":${row.ingredientId}`;
+      // Include the legacy string form too, so the first corrected scan can
+      // match and collapse notifications created before IDs were normalized.
+      const marker = [
+        `"ingredientId":${ingredientId}`,
+        `"ingredientId":"${ingredientId}"`,
+      ];
 
       const alreadyNotified = await this.notificationsService.existsRecent(
         row.outletId,
@@ -87,6 +96,11 @@ export class InventoryAlertsProcessor {
         DEDUPE_WINDOW_MINUTES,
       );
       if (alreadyNotified) {
+        await this.notificationsService.archiveOlderDuplicatesByMarker(
+          row.outletId,
+          type,
+          marker,
+        );
         continue;
       }
 
@@ -98,7 +112,7 @@ export class InventoryAlertsProcessor {
           ? `${row.ingredientName} is out of stock`
           : `${row.ingredientName} is running low`,
         body: `On hand: ${quantity} (minimum stock ${minimumStock}, reorder level ${reorderLevel})`,
-        data: JSON.stringify({ ingredientId: row.ingredientId }),
+        data: JSON.stringify({ ingredientId }),
       });
       this.gateway.notifyNotificationCreated(notification);
       notified += 1;

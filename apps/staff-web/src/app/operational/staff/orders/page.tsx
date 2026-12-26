@@ -8,7 +8,7 @@ import { ListSkeleton } from "@rms/ui/skeletons"
 import { useDelayedLoading } from "@rms/ui/use-delayed-loading"
 import { StatusBadge } from "@rms/ui/status-badge"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
-import { tableSessionName, useTableSessions, type TableSession } from "@rms/api-client/hooks/use-table-sessions"
+import { useTableSessions, type TableSession } from "@rms/api-client/hooks/use-table-sessions"
 import { useOrders, type Order } from "@rms/api-client/hooks/use-orders"
 import { useSettingsCategory, type BusinessSettings } from "@rms/api-client/hooks/use-settings"
 import { ORDER_STATUSES } from "@rms/validators/orders"
@@ -31,8 +31,10 @@ interface OrderRow {
   order: Order
   tableName: string
   customerName: string
-  sessionLabel: string
 }
+
+const money = (value: number) => `Rs. ${Number(value || 0).toFixed(2)}`
+const orderTime = (value: string) => new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
 /**
  * Cashier-facing order list — today's orders only, identified by table +
@@ -47,6 +49,7 @@ export default function StaffOrdersPage() {
   const { positionSlugs } = useCurrentUser()
   const isWaiter = positionSlugs.includes("waiter")
   const [statusFilter, setStatusFilter] = useState<string>("all")
+  const [timeSort, setTimeSort] = useState<"asc" | "desc">("desc")
   const { data: orders, isLoading } = useOrders(
     {
       outletId: outletId ?? undefined,
@@ -69,40 +72,56 @@ export default function StaffOrdersPage() {
       .filter((order) => businessDateKey(new Date(order.createdAt), timeZone) === todayKey)
       .map((order) => {
         const session = order.tableSessionId ? sessionById.get(order.tableSessionId) : undefined
-        const tableName = order.tableName ?? order.orderType.replace(/_/g, " ")
+        const tableName = order.tableName
+          ? `Table ${order.tableName}`
+          : order.orderType === "grab_and_go"
+            ? "Takeaway"
+            : order.orderType === "table"
+              ? "Dine-in"
+              : order.orderType.replace(/_/g, " ")
         // The list endpoint already resolves this server-side (same as
         // tableName above) — no need to fetch and index the whole customer
         // table client-side just to look up a name.
         const customerName = order.customerName ?? session?.customer?.name ?? "Walk-in"
-        const sessionLabel = session ? tableSessionName(session) : "—"
-        return { order, tableName, customerName, sessionLabel }
+        return { order, tableName, customerName }
       })
 
-    return [...withNames].sort(
-      (a, b) => new Date(b.order.createdAt).getTime() - new Date(a.order.createdAt).getTime(),
-    )
-  }, [orders, sessions, timeZone])
+    return [...withNames].sort((a, b) => {
+      const difference = new Date(a.order.createdAt).getTime() - new Date(b.order.createdAt).getTime()
+      return timeSort === "asc" ? difference : -difference
+    })
+  }, [orders, sessions, timeSort, timeZone])
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Today&apos;s orders</h1>
+        <div className="flex flex-wrap gap-2">
+          <Select value={statusFilter} onValueChange={(value) => value && setStatusFilter(value)}>
+            <SelectTrigger className="w-36 shrink-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="open">Open</SelectItem>
+              <SelectItem value="all">All orders</SelectItem>
+              {ORDER_STATUSES.map((status) => (
+                <SelectItem key={status} value={status}>
+                  {status.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={timeSort} onValueChange={(value) => value && setTimeSort(value as "asc" | "desc")}>
+            <SelectTrigger className="w-40 shrink-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="desc">Newest first</SelectItem>
+              <SelectItem value="asc">Oldest first</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-
-      <Select value={statusFilter} onValueChange={(value) => value && setStatusFilter(value)}>
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="open">Open</SelectItem>
-          <SelectItem value="all">All</SelectItem>
-          {ORDER_STATUSES.map((status) => (
-            <SelectItem key={status} value={status}>
-              {status}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
 
       {!outletId && <p className="text-sm text-muted-foreground">Select an outlet to view orders.</p>}
       {outletId && showSkeleton && <ListSkeleton count={6} />}
@@ -110,7 +129,7 @@ export default function StaffOrdersPage() {
         <p className="py-10 text-center text-sm text-muted-foreground">No orders yet today.</p>
       )}
 
-      <div className="space-y-2">
+      <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto sm:grid-cols-2 2xl:grid-cols-3">
         {rows.map((row) => (
           <OrderRowCard key={row.order.id} row={row} isWaiter={isWaiter} />
         ))}
@@ -120,28 +139,28 @@ export default function StaffOrdersPage() {
 }
 
 function OrderRowCard({ row, isWaiter }: { row: OrderRow; isWaiter: boolean }) {
-  const { order, tableName, customerName, sessionLabel } = row
+  const { order, tableName, customerName } = row
 
   return (
     <Link
       href={`/operational/staff/orders/${order.id}`}
-      className="flex items-center justify-between gap-2 rounded-lg border border-input p-3 transition-colors hover:bg-muted"
+      className="flex min-h-28 flex-col justify-between gap-3 rounded-xl border border-input bg-card/40 p-4 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="text-sm font-medium">
-            {tableName} · {customerName}
-          </span>
-          <StatusBadge status={order.status} />
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{tableName}</p>
+          <p className="truncate text-sm text-muted-foreground">{customerName}</p>
         </div>
-        <p className="truncate text-xs text-muted-foreground">{sessionLabel}</p>
+        <StatusBadge status={order.status} />
       </div>
-      {!isWaiter && (
-        <div className="shrink-0 text-right text-sm">
-          <p className="font-medium">{order.grandTotal}</p>
-          {order.dueAmount > 0 && <p className="text-destructive">Due {order.dueAmount}</p>}
+      <div className="flex items-end justify-between gap-3 border-t border-border/70 pt-2">
+        <time className="text-xs text-muted-foreground" dateTime={order.createdAt}>{orderTime(order.createdAt)}</time>
+        {!isWaiter && <div className="shrink-0 text-right text-sm">
+          <p className="font-semibold tabular-nums">{money(order.grandTotal)}</p>
+          {order.dueAmount > 0 && <p className="text-xs text-destructive tabular-nums">Due {money(order.dueAmount)}</p>}
         </div>
-      )}
+        }
+      </div>
     </Link>
   )
 }

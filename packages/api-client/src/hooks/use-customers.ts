@@ -14,6 +14,7 @@ export interface Customer {
   isActive: boolean
   createdAt: string
   updatedAt: string
+  spent?: number
 }
 
 export interface CustomerOutlet {

@@ -64,9 +64,10 @@ export interface GuestOrderUpdate {
   },
 })
 export class KitchenTicketsGateway
-  implements OnGatewayConnection, OnGatewayInit
+  implements OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit
 {
   private readonly logger = new Logger(KitchenTicketsGateway.name);
+  private readonly recentlyPushedNotificationIds = new Map<number, number>();
 
   @WebSocketServer()
   server: Server;
@@ -84,12 +85,14 @@ export class KitchenTicketsGateway
   async handleConnection(client: KdsSocket): Promise<void> {
     const ticket = client.handshake.auth?.ticket as string | undefined;
     if (!ticket) {
+      this.logger.warn('[REALTIME] socket rejected: missing ticket');
       client.disconnect(true);
       return;
     }
 
     const redeemed = await this.wsTickets.redeem(ticket);
     if (!redeemed) {
+      this.logger.warn('[REALTIME] socket rejected: invalid or expired ticket');
       client.disconnect(true);
       return;
     }
@@ -109,6 +112,7 @@ export class KitchenTicketsGateway
       // notifyUsersNotificationCreated) reach this user without requiring
       // them to have joined any particular outlet room.
       void client.join(this.userRoom(payload.userId));
+      this.logger.log('[REALTIME] staff socket connected');
       return;
     }
 
@@ -119,10 +123,21 @@ export class KitchenTicketsGateway
       // choosing one) since the room is fully determined by the ticket —
       // there's nothing for a guest client to choose.
       void client.join(this.customerRoom(payload.customerId));
+      this.logger.log('[REALTIME] guest socket connected');
       return;
     }
 
+    this.logger.warn('[REALTIME] socket rejected: unsupported ticket kind');
     client.disconnect(true);
+  }
+
+  handleDisconnect(client: KdsSocket): void {
+    const kind = client.data.userId
+      ? 'staff'
+      : client.data.customerId
+        ? 'guest'
+        : 'unverified';
+    this.logger.log(`[REALTIME] ${kind} socket disconnected`);
   }
 
   @SubscribeMessage('subscribe-outlet')
@@ -194,6 +209,7 @@ export class KitchenTicketsGateway
       );
       return;
     }
+    if (!this.shouldPushNotification(notification.id)) return;
     // No resolved recipients (or none were scoped) — broadcast to the whole
     // outlet room rather than silently notifying nobody.
     this.server
@@ -206,11 +222,23 @@ export class KitchenTicketsGateway
     userIds: number[],
     notification: Notification,
   ): void {
+    if (!this.shouldPushNotification(notification.id)) return;
     for (const userId of userIds) {
       this.server
         .to(this.userRoom(userId))
         .emit('notification.created', notification);
     }
+  }
+
+  private shouldPushNotification(notificationId: number): boolean {
+    const now = Date.now();
+    const cutoff = now - 5 * 60_000;
+    for (const [id, pushedAt] of this.recentlyPushedNotificationIds) {
+      if (pushedAt < cutoff) this.recentlyPushedNotificationIds.delete(id);
+    }
+    if (this.recentlyPushedNotificationIds.has(notificationId)) return false;
+    this.recentlyPushedNotificationIds.set(notificationId, now);
+    return true;
   }
 
   /** Pushes a new guest/staff service request to the outlet's service queue screens. */

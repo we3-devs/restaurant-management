@@ -30,7 +30,7 @@ export default function StaffKitchenPage() {
   const { permissions, positionSlugs } = useCurrentUser()
   const canManage = permissions.includes("kitchen-tickets.manage")
   const isKitchenStaff = positionSlugs.includes("cook") || positionSlugs.includes("kitchen-helper")
-  const { outletId: effectiveOutletId, departmentId } = useActiveOutlet()
+  const { outletId: effectiveOutletId } = useActiveOutlet()
 
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -49,10 +49,8 @@ export default function StaffKitchenPage() {
   // not apply a second client-side department-context filter here; a stale or
   // still-loading outlet context must not hide a valid kitchen ticket.
   const visibleStations = stations
-  const assignedStation = visibleStations.find((s) => s.id === departmentId)
-
   const [stage, setStage] = useState<TicketStage>("incoming")
-  const [selectedStation, setStation] = useState<string>(() => (assignedStation ? String(assignedStation.id) : "all"))
+  const [selectedStation, setStation] = useState<string>("all")
   // "all" means all stations assigned to this kitchen user. Only repair a
   // stale specific station selection; do not replace the combined view with
   // the first station after the bootstrap request finishes.
@@ -82,18 +80,14 @@ export default function StaffKitchenPage() {
   const visibleActiveCount = stageFilters.reduce((count, filter) => count + grouped[filter.stage].length, 0)
 
   return (
-    <div className="flex flex-1 flex-col gap-3">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Kitchen</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">Your prep queue</h1>
-        </div>
-        {visibleActiveCount > 0 && (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {visibleActiveCount > 0 && (
+        <div className="flex justify-end">
           <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs">
             {visibleActiveCount} active
           </Badge>
-        )}
-      </div>
+        </div>
+      )}
 
       {!effectiveOutletId ? (
         <p className="text-sm text-muted-foreground">Select an outlet to start.</p>
@@ -146,9 +140,9 @@ export default function StaffKitchenPage() {
             </div>
           </div>
 
-          <div className="flex-1 space-y-3">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
             {visibleTickets.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-12 text-center">
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center">
                 <ChefHatIcon className="size-8 text-muted-foreground" />
                 <p className="text-sm font-medium">Nothing left to prepare</p>
               </div>

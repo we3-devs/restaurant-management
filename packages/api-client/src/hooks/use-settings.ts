@@ -66,6 +66,11 @@ export interface ReservationSettings {
 }
 
 export interface LoyaltySettings {
+  earningTiers?: Array<{
+    minSpend: number
+    maxSpend: number | null
+    pointsPerCurrencyUnit: number
+  }>
   pointsPerCurrencyUnit?: number
   minRedemptionPoints?: number
   maxRedemptionPercent?: number

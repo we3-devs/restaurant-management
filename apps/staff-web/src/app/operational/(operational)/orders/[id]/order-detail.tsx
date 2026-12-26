@@ -6,7 +6,6 @@ import { ChevronRightIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { StatusBadge } from "@rms/ui/status-badge"
-import { BillReceipt } from "@rms/ui/bill-receipt"
 import { Button } from "@rms/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@rms/ui/card"
 import { Input } from "@rms/ui/input"
@@ -16,10 +15,10 @@ import { DetailPageSkeleton, NotFoundCard } from "@rms/ui/skeletons"
 import { useDelayedLoading } from "@rms/ui/use-delayed-loading"
 import { useCreateOrderPayment, useOrderPayments } from "@rms/api-client/hooks/use-order-payments"
 import { OrderDiscountForm } from "@rms/ui/order-discount-form"
+import { BillReceiptDialog } from "@rms/ui/bill-receipt-dialog"
 import { useOrder, useOrderItems, useIssueInvoice, type Order, type OrderItem } from "@rms/api-client/hooks/use-orders"
 import { tableSessionName, useTableSession } from "@rms/api-client/hooks/use-table-sessions"
 import { useCustomer, useCustomers } from "@rms/api-client/hooks/use-customers"
-import { formatTime } from "@rms/api-client/kitchen/ticket-stage"
 import { useCurrentUser } from "@rms/auth/current-user-context"
 import { ORDER_PAYMENT_METHODS } from "@rms/validators/orders"
 import { calculatePaymentTotals } from "@rms/validators/payment-totals"
@@ -39,6 +38,16 @@ function Breadcrumb({ orderNumber, basePath }: { orderNumber: string; basePath: 
     </div>
   )
 }
+
+const money = (value: number) => `Rs. ${Number(value || 0).toFixed(2)}`
+const dateTime = (value: string) =>
+  new Date(value).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  })
 
 /**
  * Order detail with bill, payment, and contextual information (customer, table session).
@@ -102,25 +111,25 @@ export function OrderDetail({
   }
 
   return (
-    <div className=" space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <Breadcrumb orderNumber={order.orderNumber} basePath={basePath} />
 
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-semibold">{order.orderNumber}</h1>
-          <p className="text-sm text-muted-foreground capitalize">
-            {order.orderType.replace(/_/g, " ")} &middot; {order.orderSource.replace(/_/g, " ")}
-          </p>
-          {/* Staff member behind created_by, or "Guest" for self-ordered QR/online orders. */}
-          {order.orderedByName && (
-            <p className="text-sm text-muted-foreground">Ordered by {order.orderedByName}</p>
-          )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight">{order.orderNumber}</h1>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <span className="font-medium capitalize text-foreground">
+              {order.orderType === "table" ? (order.tableName ? `Table ${order.tableName}` : "Dine-in") : order.orderType === "grab_and_go" ? "Takeaway" : order.orderType.replace(/_/g, " ")}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="capitalize">{order.orderSource === "pos" ? "POS" : order.orderSource}</span>
+            <span aria-hidden="true">·</span>
+            <time dateTime={order.createdAt}>{dateTime(order.createdAt)}</time>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <StatusBadge status={order.status} />
-          <Button variant="outline" size="sm" render={<Link href={`${basePath}/pos/receipt/${orderId}`} />}>
-            POS Bill
-          </Button>
+          <BillReceiptDialog orderId={orderId} trigger={<Button variant="outline" size="sm">POS Bill</Button>} />
           {order.invoiceNumber ? (
             <Button variant="outline" size="sm" render={<Link href={`${basePath}/invoices/${orderId}`} />}>
               View Invoice
@@ -143,15 +152,15 @@ export function OrderDetail({
         </div>
       </div>
 
-      {(session || customer) && <ContextDetailsCards session={session} customer={customer} />}
-
-      <div className="mx-auto max-w-5xl">
-        <OrderItemTrackingCard orderId={orderId} />
-      </div>
-
-      <div className="mx-auto max-w-5xl grid gap-6 lg:grid-cols-2">
-        <BillCard orderId={orderId} />
-        {canRecordPayment && <PaymentSummaryCard orderId={orderId} order={order} />}
+      <div className="grid w-full items-stretch gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,13fr)_minmax(280px,7fr)]">
+        <section aria-label="Order details" className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card/30 p-4 sm:p-5 lg:h-full">
+          <OrderItemTrackingCard orderId={orderId} />
+          {order.note && <Card><CardHeader><CardTitle className="text-sm">Notes</CardTitle></CardHeader><CardContent className="text-sm">{order.note}</CardContent></Card>}
+        </section>
+        <section aria-label="Payment and customer details" className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card/30 p-4 sm:p-5 lg:h-full">
+          <PaymentSummaryCard orderId={orderId} order={order} canRecordPayment={canRecordPayment} />
+          <OrderInfoCard order={order} session={session} guestName={customer?.name ?? order.customerName ?? "Walk-in customer"} />
+        </section>
       </div>
     </div>
   )
@@ -196,7 +205,7 @@ function ContextDetailsCards({
               <CardContent className="space-y-2 text-sm">
                 <p>
                   <span className="text-muted-foreground">Table:</span>{" "}
-                  {session.diningTableName ?? "Loading…"}
+                  {session.diningTableName ?? "Table"}
                 </p>
                 <p>
                   <span className="text-muted-foreground">Guests:</span> {session.guestCount}
@@ -223,38 +232,43 @@ function OrderItemTrackingCard({ orderId }: { orderId: number }) {
   const { data: items, isLoading } = useOrderItems(orderId)
 
   return (
-    <Card>
+    <Card className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
       <CardHeader>
-        <CardTitle className="text-sm">Order Items</CardTitle>
+        <CardTitle className="text-base">Order items</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {isLoading && <p className="text-sm text-muted-foreground">Loading items…</p>}
         {!isLoading && (items?.data.length ?? 0) === 0 && (
           <p className="text-sm text-muted-foreground">No items on this order yet.</p>
         )}
         {items?.data.map((item: OrderItem) => {
-          // updatedAt tracks the last status change (sent → preparing → ready →
-          // served). Only surface it once it diverges from the order time, so a
-          // freshly-added item reads "Ordered …" instead of "Ordered X · X".
-          const statusMovedAt =
-            new Date(item.updatedAt).getTime() - new Date(item.createdAt).getTime() > 60_000
-              ? formatTime(item.updatedAt)
-              : null
+          const statusLabel: Record<string, string> = {
+            stock_reserved: "Added",
+            sent_to_kitchen: "Sent to kitchen",
+            preparing: "Preparing",
+            ready: "Ready",
+            served: "Served",
+            cancelled: "Cancelled",
+          }
+          const statusAt = item.status === "stock_reserved" ? item.createdAt : item.updatedAt
           return (
-            <div key={item.id} className="flex items-center justify-between gap-2 border-b border-input py-2 last:border-b-0">
+            <div key={item.id} className="flex items-center justify-between gap-4 rounded-lg border border-border bg-background/40 p-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">
+                <p className="truncate text-sm font-semibold">
                   {item.quantity} &times; {item.foodName ?? `Item #${item.foodId}`}
-                  {item.variantName ? ` — ${item.variantName}` : ""}
+                  {item.variantName && item.variantName.toLocaleLowerCase() !== (item.foodName ?? "").toLocaleLowerCase() ? ` — ${item.variantName}` : ""}
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Ordered by {item.createdByName} at {formatTime(item.createdAt)}
-                  {statusMovedAt ? ` · updated ${statusMovedAt}` : ""}
+                <p className="mt-1 text-xs text-muted-foreground"><span>Unit price {money(item.unitPrice)}</span><span className="px-2">·</span><span>Line total <span className="font-medium text-foreground">{money(item.totalAmount)}</span></span></p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Added by {item.createdByName} · {dateTime(item.createdAt)}
                 </p>
-                {item.isHeld && <p className="text-xs text-muted-foreground">Held — not fired to kitchen</p>}
-                {item.note && <p className="truncate text-xs text-muted-foreground">{item.note}</p>}
+                {item.isHeld && <p className="mt-1 text-xs font-medium text-amber-600">On hold · not sent to kitchen</p>}
+                {item.note && <p className="mt-1 text-xs text-muted-foreground">Kitchen note: {item.note}</p>}
               </div>
-              <StatusBadge status={item.status} />
+              <div className="shrink-0 text-right">
+                <StatusBadge status={item.status} />
+                <p className="mt-1 text-[11px] text-muted-foreground">{statusLabel[item.status] ?? item.status} at {dateTime(statusAt)}</p>
+              </div>
             </div>
           )
         })}
@@ -263,24 +277,23 @@ function OrderItemTrackingCard({ orderId }: { orderId: number }) {
   )
 }
 
-function BillCard({ orderId }: { orderId: number }) {
-  return (
-    <Card>
-      <CardHeader>
-      </CardHeader>
-      <CardContent>
-        <BillReceipt orderId={orderId} />
-      </CardContent>
-    </Card>
-  )
+function OrderInfoCard({ order, session, guestName }: { order: Order; session: ReturnType<typeof useTableSession>["data"] | undefined; guestName: string }) {
+  const sessionStart = session ? new Date(session.startedAt ?? session.createdAt).getTime() : null
+  const sessionEnd = session ? new Date(session.endedAt ?? Date.now()).getTime() : null
+  const guestStayed = sessionStart !== null && sessionEnd !== null
+    ? Math.max(0, Math.round((sessionEnd - sessionStart) / 60000))
+    : null
+  return <section aria-label="Guest info" className="flex flex-col gap-1 rounded-lg border border-border px-3.5 py-2.5 text-sm leading-5"><span className="font-semibold">Guest info</span><p className="text-[13px] font-medium leading-4">{guestName}</p><div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-xs">{session && <p><span className="text-muted-foreground">Guests </span><span className="font-medium">{session.guestCount}</span></p>}{order.billedByName && <p><span className="text-muted-foreground">Cashier </span><span className="font-medium">{order.billedByName}</span></p>}{guestStayed !== null && <p><span className="text-muted-foreground">Guest stayed </span><span className="font-medium">{guestStayed} min</span></p>}</div></section>
 }
 
 function PaymentSummaryCard({
   orderId,
   order,
+  canRecordPayment,
 }: {
   orderId: number
   order: Order
+  canRecordPayment: boolean
 }) {
   const createPayment = useCreateOrderPayment(orderId)
   const { data: payments } = useOrderPayments(orderId)
@@ -337,7 +350,7 @@ function PaymentSummaryCard({
   }
 
   return (
-    <Card>
+    <Card className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
       <CardHeader className="flex-row w-full items-center">
         <div className=" w-full flex items-center justify-between ">
           <StatusBadge status={order.paymentStatus} />
@@ -358,7 +371,7 @@ function PaymentSummaryCard({
                 Refund
               </Button>
             )}
-            {!isLocked && (
+            {!isLocked && dueAmount > 0 && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -373,14 +386,14 @@ function PaymentSummaryCard({
         )}
         </div>
       </CardHeader>
-      <CardContent className="flex h-full flex-col space-y-4">
-        {!isLocked && (
+      <CardContent className="flex flex-col space-y-4 lg:min-h-0 lg:flex-1">
+        {!isLocked && canRecordPayment && (
           <div className="space-y-2 border-b border-input  py-4">
             <OrderDiscountForm orderId={orderId} />
           </div>
         )}
 
-        {formMode !== "none" && (
+        {formMode !== "none" && canRecordPayment && (
           <div className="space-y-2">
             <p className="text-sm font-medium capitalize">{formMode}</p>
             <PaymentMethodPicker
@@ -444,31 +457,31 @@ function PaymentSummaryCard({
         )}
         
         {payments && payments.data.length > 0 && (
-          <div className="mt-auto space-y-1  border-b border-t border-input py-4">
+          <div aria-label="Payment history" className="min-h-20 space-y-2 overflow-y-auto overscroll-contain border-b border-t border-input py-4 pr-2 lg:max-h-none lg:min-h-0 lg:flex-1">
             {payments.data.map((payment) => (
-              <div key={payment.id} className="flex justify-between text-sm">
-                <span className="text-muted-foreground capitalize">
-                  {payment.type} &middot; {payment.method}
-                </span>
-                <span className={payment.type === "refund" ? "text-destructive" : ""}>{payment.amount}</span>
+              <div key={payment.id} className="grid grid-cols-[1fr_auto] gap-x-3 border-b border-input/60 pb-2 text-sm last:border-b-0 last:pb-0">
+                <span className="text-muted-foreground capitalize">{payment.type} &middot; {payment.method}</span>
+                <span className={payment.type === "refund" ? "text-destructive" : ""}>{money(payment.amount)}</span>
+                <span className="col-span-2 text-xs text-muted-foreground">{payment.paidAt ? dateTime(payment.paidAt) : dateTime(payment.createdAt)}{payment.receivedBy ? ` · Received by #${payment.receivedBy}` : ""}{payment.transactionReference ? ` · Ref ${payment.transactionReference}` : ""}</span>
               </div>
             ))}
           </div>
         )}
 
-        <div className=" grid grid-cols-2 gap-y-2 text-sm sm:grid-cols-4">
-          <span className="text-muted-foreground">Subtotal :</span>
-          <span className="text-right sm:text-left">{order.subtotal}</span>
-          <span className="text-muted-foreground">Discount  :</span>
-          <span className="text-right sm:text-left">{order.discountAmount}</span>
-          <span className="font-medium">Grand Total :</span>
-          <span className="text-right font-medium sm:text-left">{order.grandTotal}</span>
-          <span className="text-muted-foreground">Paid :</span>
-          <span className="text-right text-emerald-500 sm:text-left">{paidAmount}</span>
-          <span className="font-medium">Due :</span>
-          <span className="text-right font-medium text-destructive sm:text-left">{dueAmount}</span>
-          <span className="text-muted-foreground">Refunded :</span>
-          <span className="text-right sm:text-left">{order.refundedAmount}</span>
+        <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm">
+          <span className="text-muted-foreground">Subtotal</span>
+          <span className="text-right tabular-nums">{money(order.subtotal)}</span>
+          <span className="text-muted-foreground">Discount</span>
+          <span className="text-right tabular-nums">{money(order.discountAmount)}</span>
+          {order.serviceChargeAmount > 0 && <><span className="text-muted-foreground">Service charge</span><span className="text-right tabular-nums">{money(order.serviceChargeAmount)}</span></>}
+          {order.taxAmount > 0 && <><span className="text-muted-foreground">VAT / tax</span><span className="text-right tabular-nums">{money(order.taxAmount)}</span></>}
+          <span className="border-t border-input pt-2 font-semibold">Grand total</span>
+          <span className="border-t border-input pt-2 text-right font-semibold tabular-nums">{money(order.grandTotal)}</span>
+          <span className="text-muted-foreground">Paid</span>
+          <span className="text-right text-emerald-500 tabular-nums">{money(paidAmount)}</span>
+          <span className="font-medium">Due</span>
+          <span className={`text-right font-medium tabular-nums ${dueAmount > 0 ? "text-destructive" : "text-emerald-600"}`}>{money(dueAmount)}</span>
+          {order.refundedAmount > 0 && <><span className="text-muted-foreground">Refunded</span><span className="text-right tabular-nums">{money(order.refundedAmount)}</span></>}
         </div>
       </CardContent>
     </Card>

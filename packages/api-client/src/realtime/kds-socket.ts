@@ -20,11 +20,27 @@ async function fetchWsTicket(): Promise<string> {
 let sharedSocket: Socket | null = null
 let refCount = 0
 let connected = false
+let connectionState: "idle" | "connecting" | "connected" | "disconnected" = "idle"
 const statusListeners = new Set<() => void>()
 
-function setConnected(value: boolean): void {
-  if (connected === value) return
-  connected = value
+function setConnectionState(
+  next: "idle" | "connecting" | "connected" | "disconnected",
+  reason?: string,
+): void {
+  if (connectionState === next) return
+  connectionState = next
+
+  if (next === "connected") {
+    console.info("[realtime] kds socket connected")
+  } else if (next === "disconnected") {
+    console.warn(`[realtime] kds socket disconnected${reason ? `: ${reason}` : ""}`)
+  } else if (next === "connecting") {
+    console.info("[realtime] kds socket connecting")
+  }
+
+  const nextConnected = next === "connected"
+  if (connected === nextConnected) return
+  connected = nextConnected
   for (const listener of statusListeners) listener()
 }
 
@@ -71,12 +87,17 @@ export function acquireKdsSocket(): Socket {
           .catch(() => cb({}))
       },
     })
-    sharedSocket.on("connect", () => setConnected(true))
-    sharedSocket.on("disconnect", () => setConnected(false))
-    sharedSocket.on("connect_error", () => setConnected(false))
+    sharedSocket.on("connect", () => setConnectionState("connected"))
+    sharedSocket.on("disconnect", (reason) =>
+      setConnectionState("disconnected", reason),
+    )
+    sharedSocket.on("connect_error", (error) =>
+      setConnectionState("disconnected", `connect error: ${error.message}`),
+    )
   }
   refCount += 1
   if (!sharedSocket.connected && !sharedSocket.active) {
+    setConnectionState("connecting")
     sharedSocket.connect()
   }
   return sharedSocket
@@ -86,8 +107,8 @@ export function acquireKdsSocket(): Socket {
 export function releaseKdsSocket(): void {
   refCount = Math.max(0, refCount - 1)
   if (refCount === 0 && sharedSocket) {
+    setConnectionState("disconnected", "last consumer released the socket")
     sharedSocket.disconnect()
-    setConnected(false)
     sharedSocket = null
   }
 }

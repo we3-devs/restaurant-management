@@ -43,7 +43,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const allowed = hasRoutePermission(user, requiredPermission)
 
   return (
-    <QueryProvider userId={user.id}>
+    <QueryProvider userId={user.id} pollingEnabled={false}>
       <StaticBrandColor primaryColor={branding.primaryColor} />
       <CurrentUserProvider user={user}>
         <ActiveOutletProvider>

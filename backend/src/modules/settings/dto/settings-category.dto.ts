@@ -10,6 +10,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  ValidateNested,
   ValidateIf,
 } from 'class-validator';
 
@@ -238,7 +239,34 @@ export class ReservationSettingsDto {
   maxAdvanceBookingDays?: number;
 }
 
+export class LoyaltyEarningTierDto {
+  @ApiPropertyOptional({ description: 'Inclusive minimum order total for this earning rate' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  minSpend!: number;
+
+  @ApiPropertyOptional({ description: 'Inclusive maximum order total, or null for no upper limit', nullable: true })
+  @ValidateIf((_object, value) => value !== null)
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  maxSpend!: number | null;
+
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  pointsPerCurrencyUnit!: number;
+}
+
 export class LoyaltySettingsDto {
+  @ApiPropertyOptional({ type: [LoyaltyEarningTierDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => LoyaltyEarningTierDto)
+  earningTiers?: LoyaltyEarningTierDto[];
+
   @ApiPropertyOptional()
   @IsOptional()
   @Type(() => Number)

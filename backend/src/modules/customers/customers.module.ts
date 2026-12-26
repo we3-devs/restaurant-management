@@ -8,11 +8,12 @@ import { CustomersController } from './customers.controller';
 import { CustomersService } from './customers.service';
 import { CustomerOutlet } from './entities/customer-outlet.entity';
 import { Customer } from './entities/customer.entity';
+import { Order } from '../orders/entities/order.entity';
 import { CustomersImporter } from './import/customers-importer';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Customer, CustomerOutlet]),
+    TypeOrmModule.forFeature([Customer, CustomerOutlet, Order]),
     AuthModule,
     OutletsModule,
     LoyaltyModule,

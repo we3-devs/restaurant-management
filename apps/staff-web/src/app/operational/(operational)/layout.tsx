@@ -28,7 +28,7 @@ export default async function OperationalLayout({ children }: { children: React.
   const allowed = hasRoutePermission(user, requiredPermission)
 
   return (
-    <QueryProvider persist userId={user.id}>
+    <QueryProvider persist userId={user.id} pollingEnabled={false}>
       <StaticBrandColor primaryColor={branding.primaryColor} />
       <CurrentUserProvider user={user}>
         <ActiveOutletProvider>

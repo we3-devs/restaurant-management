@@ -16,6 +16,11 @@ import { loyaltySettingsSchema, type LoyaltySettingsInput } from "@/lib/validato
 import { usePageTitle } from "@rms/ui/use-page-title"
 
 const defaultValues: LoyaltySettingsInput = {
+  earningTiers: [
+    { minSpend: 1, maxSpend: 1000, pointsPerCurrencyUnit: 0.1 },
+    { minSpend: 1001, maxSpend: 10000, pointsPerCurrencyUnit: 0.2 },
+    { minSpend: 10001, maxSpend: null, pointsPerCurrencyUnit: 0.3 },
+  ],
   pointsPerCurrencyUnit: 0,
   minRedemptionPoints: 0,
   maxRedemptionPercent: 0,
@@ -53,6 +58,17 @@ export default function LoyaltySettingsPage() {
     }
   }
 
+  const earningTiers = form.watch("earningTiers") ?? []
+
+  function updateTier(index: number, key: "minSpend" | "maxSpend" | "pointsPerCurrencyUnit", value: string) {
+    const tiers = [...earningTiers]
+    tiers[index] = {
+      ...tiers[index],
+      [key]: value === "" && key === "maxSpend" ? null : Number(value),
+    }
+    form.setValue("earningTiers", tiers, { shouldDirty: true, shouldValidate: true })
+  }
+
   usePageTitle("Loyalty Settings")
 
   if (!canView) {
@@ -73,12 +89,30 @@ export default function LoyaltySettingsPage() {
           <CardContent>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-2 gap-3">
+                <div className="col-span-2 space-y-2">
+                  <div>
+                    <FormLabel>Points earned by order total</FormLabel>
+                    <p className="text-xs text-muted-foreground">The matching tier rate applies to the full order total. Points are rounded down to a whole number.</p>
+                  </div>
+                  <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 text-xs text-muted-foreground">
+                    <span>From (Rs.)</span><span>To (Rs.)</span><span>Points per Rs.</span><span />
+                    {earningTiers.map((tier, index) => (
+                      <div className="contents" key={index}>
+                        <input aria-label={`Tier ${index + 1} minimum spend`} className="h-8 rounded-md border bg-transparent px-2 text-sm text-foreground" type="number" min="1" step="1" disabled={!canManage} value={tier.minSpend} onChange={(event) => updateTier(index, "minSpend", event.target.value)} />
+                        <input aria-label={`Tier ${index + 1} maximum spend`} className="h-8 rounded-md border bg-transparent px-2 text-sm text-foreground" type="number" min="1" step="1" placeholder="No limit" disabled={!canManage} value={tier.maxSpend ?? ""} onChange={(event) => updateTier(index, "maxSpend", event.target.value)} />
+                        <input aria-label={`Tier ${index + 1} points per rupee`} className="h-8 rounded-md border bg-transparent px-2 text-sm text-foreground" type="number" min="0" step="0.01" disabled={!canManage} value={tier.pointsPerCurrencyUnit} onChange={(event) => updateTier(index, "pointsPerCurrencyUnit", event.target.value)} />
+                        {canManage && <Button type="button" variant="outline" size="sm" onClick={() => form.setValue("earningTiers", earningTiers.filter((_, tierIndex) => tierIndex !== index), { shouldDirty: true, shouldValidate: true })}>Remove</Button>}
+                      </div>
+                    ))}
+                  </div>
+                  {canManage && <Button type="button" variant="outline" size="sm" onClick={() => form.setValue("earningTiers", [...earningTiers, { minSpend: 0, maxSpend: null, pointsPerCurrencyUnit: 0 }], { shouldDirty: true, shouldValidate: true })}>Add tier</Button>}
+                </div>
                 <FormField
                   control={form.control}
                   name="pointsPerCurrencyUnit"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Points per currency unit</FormLabel>
+                      <FormLabel>Redemption conversion (points per Rs.)</FormLabel>
                       <FormControl
                         type="number"
                         step="0.01"

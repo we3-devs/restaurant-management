@@ -15,7 +15,7 @@ import { useSettingsCategory, type PosSettings } from "@rms/api-client/hooks/use
  * guests see the same fields in the same order no matter where they look.
  * Pulls header/footer text from Settings > POS instead of hardcoding them.
  */
-export function BillReceipt({ orderId }: { orderId: number }) {
+export function BillReceipt({ orderId, showPaymentQr = true }: { orderId: number; showPaymentQr?: boolean }) {
   const { data: order, isLoading } = useOrder(orderId)
   const { data: items } = useOrderItems(orderId)
   const { data: outlet } = useOutlet(order?.outletId ?? 0)
@@ -31,24 +31,21 @@ export function BillReceipt({ orderId }: { orderId: number }) {
   const receiptFooter = (posSettings?.receiptFooter || "Thank you!")
     .replace(/[\\s]*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpe?g|png|webp|gif)$/i, "")
     .trim()
-
-  // Six queries feed this receipt — hold the shape until the order itself
-  // arrives so a blank (or "No items yet") flash never shows.
   if (isLoading) return <TextSkeleton lines={6} className="py-4" />
   if (!order) return null
 
   return (
     <div className="space-y-4 font-mono text-sm">
       <div className="text-center">
-        <p className="font-semibold">{outlet?.name ?? `Outlet #${order.outletId}`}</p>
-        {posSettings?.receiptHeader && <p className="text-xs text-muted-foreground">{posSettings.receiptHeader}</p>}
-        {customer && <p className="text-xs text-muted-foreground">Customer: {customer.name}</p>}
-        <p className="text-xs text-muted-foreground">Bill No: {order.billNumber || order.orderNumber}</p>
-        {order.tableName && <p className="text-xs text-muted-foreground">Table: {order.tableName}</p>}
-        <p className="text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleString()}</p>
+        <p className="text-base font-bold tracking-wide">{outlet?.name ?? `Outlet #${order.outletId}`}</p>
+        {posSettings?.receiptHeader && <p className="mt-0.5 text-xs italic text-muted-foreground">{posSettings.receiptHeader}</p>}
+        <dl className="mt-3 space-y-1 border-y border-border/70 py-2 text-xs">
+          {customer && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Customer</dt><dd className="text-right font-medium">{customer.name}</dd></div>}
+          <div className="flex justify-between gap-3"><dt className="shrink-0 text-muted-foreground">Bill No.</dt><dd className="break-all text-right font-medium">{order.billNumber || order.orderNumber}</dd></div>
+          {order.tableName && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Table</dt><dd className="font-medium">{order.tableName}</dd></div>}
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Date</dt><dd className="text-right">{new Date(order.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</dd></div>
+        </dl>
       </div>
-
-      <Separator />
 
       <div className="space-y-2">
         {(items?.data ?? []).length === 0 && (
@@ -103,7 +100,7 @@ export function BillReceipt({ orderId }: { orderId: number }) {
 
       <p className="text-center text-xs text-muted-foreground">{receiptFooter}</p>
 
-      {outlet?.bankQrCodeUrl && (
+      {showPaymentQr && outlet?.bankQrCodeUrl && (
         <div className="space-y-1 text-center">
           <p className="text-xs font-semibold">Scan to pay</p>
           <img src={outlet.bankQrCodeUrl} alt={`Bank payment QR code for ${outlet.name}`} className="mx-auto size-36 object-contain" />

@@ -77,7 +77,32 @@ export const reservationSettingsSchema = z.object({
 
 export type ReservationSettingsInput = z.infer<typeof reservationSettingsSchema>
 
+export const loyaltyEarningTierSchema = z.object({
+  minSpend: z.number().int().min(1),
+  maxSpend: z.number().int().min(1).nullable(),
+  pointsPerCurrencyUnit: z.number().min(0),
+})
+
 export const loyaltySettingsSchema = z.object({
+  earningTiers: z.array(loyaltyEarningTierSchema).superRefine((tiers, context) => {
+    if (tiers.length === 0) return
+    if (tiers[0].minSpend !== 1) {
+      context.addIssue({ code: "custom", path: [0, "minSpend"], message: "Start the first tier at Rs. 1" })
+    }
+    tiers.forEach((tier, index) => {
+      if (tier.maxSpend !== null && tier.maxSpend < tier.minSpend) {
+        context.addIssue({ code: "custom", path: [index, "maxSpend"], message: "The upper amount must be at least the lower amount" })
+      }
+      if (index < tiers.length - 1) {
+        const next = tiers[index + 1]
+        if (tier.maxSpend === null || next.minSpend !== tier.maxSpend + 1) {
+          context.addIssue({ code: "custom", path: [index + 1, "minSpend"], message: "Tiers must be consecutive, without gaps or overlap" })
+        }
+      } else if (tier.maxSpend !== null) {
+        context.addIssue({ code: "custom", path: [index, "maxSpend"], message: "Set the final tier to No limit" })
+      }
+    })
+  }).optional(),
   pointsPerCurrencyUnit: z.number().optional(),
   minRedemptionPoints: z.number().optional(),
   maxRedemptionPercent: z.number().optional(),

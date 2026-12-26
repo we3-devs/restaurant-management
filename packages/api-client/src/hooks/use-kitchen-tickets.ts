@@ -4,6 +4,7 @@ import { queuableApiClient } from "../offline/queuable-api-client"
 import { queryKeys } from "../query-keys"
 import { applyBulkTransition, applyItemStatus } from "../kitchen/optimistic-bootstrap"
 import { useKdsSocketConnected } from "../realtime/kds-socket"
+import { useQueryPollingEnabled } from "../query-provider"
 import type { OutletDepartment } from "./use-outlet-departments"
 
 export interface KitchenTicketOrderItem {
@@ -62,6 +63,7 @@ export interface KdsBootstrap {
 
 export function useKdsBootstrap(outletId: number | null) {
   const realtimeConnected = useKdsSocketConnected()
+  const pollingEnabled = useQueryPollingEnabled()
 
   return useQuery({
     queryKey: queryKeys.kitchenTickets.bootstrap(outletId),
@@ -74,7 +76,7 @@ export function useKdsBootstrap(outletId: number | null) {
     // Realtime is the primary path. Only poll while the authenticated socket
     // is down/reconnecting, instead of polling continuously while showing a
     // misleading "Live" browser-online state.
-    refetchInterval: realtimeConnected ? false : 60_000,
+    refetchInterval: pollingEnabled && !realtimeConnected ? 60_000 : false,
   })
 }
 

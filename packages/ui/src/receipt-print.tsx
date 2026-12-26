@@ -47,6 +47,10 @@ function subscribe(listener: () => void) {
 
 const noopSubscribe = () => () => {}
 
+export function useReceiptPaperSize() {
+  return useSyncExternalStore(subscribe, getPaperSize, () => DEFAULT_PAPER_SIZE)
+}
+
 const PX_PER_MM = 96 / 25.4
 
 /**
@@ -92,31 +96,42 @@ function printSheet(sheet: HTMLElement, size: ReceiptPaperSize) {
  * on-screen preview, so the print never inherits the preview's card styling
  * or the height of the page around it.
  */
-export function ReceiptPrintButton({ orderId }: { orderId: number }) {
-  const size = useSyncExternalStore(subscribe, getPaperSize, () => DEFAULT_PAPER_SIZE)
+export function ReceiptPaperSizePicker() {
+  const size = useReceiptPaperSize()
+  return (
+    <div role="group" aria-label="Paper size" className="no-print flex rounded-lg border border-border p-0.5">
+      {RECEIPT_PAPER_SIZES.map((option) => (
+        <Button
+          key={option}
+          size="xs"
+          variant={option === size ? "secondary" : "ghost"}
+          aria-pressed={option === size}
+          title={option === "auto" ? "Use the paper size set in the printer's own settings." : undefined}
+          onClick={() => setPaperSize(option)}
+        >
+          {option === "auto" ? "Auto" : `${option}mm`}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+export function ReceiptPrintButton({
+  orderId,
+  showPaymentQr = true,
+  showPaperSize = true,
+}: {
+  orderId: number
+  showPaymentQr?: boolean
+  showPaperSize?: boolean
+}) {
+  const size = useReceiptPaperSize()
   const isClient = useSyncExternalStore(noopSubscribe, () => true, () => false)
   const sheetRef = useRef<HTMLDivElement>(null)
 
   return (
     <div className="no-print flex items-center gap-2">
-      <div role="group" aria-label="Paper size" className="flex rounded-lg border border-border p-0.5">
-        {RECEIPT_PAPER_SIZES.map((option) => (
-          <Button
-            key={option}
-            size="xs"
-            variant={option === size ? "secondary" : "ghost"}
-            aria-pressed={option === size}
-            title={
-              option === "auto"
-                ? "Use the paper size set in the printer's own settings. Try this if the printer feeds blank paper before the bill or prints faint."
-                : undefined
-            }
-            onClick={() => setPaperSize(option)}
-          >
-            {option === "auto" ? "Auto" : `${option}mm`}
-          </Button>
-        ))}
-      </div>
+      {showPaperSize && <ReceiptPaperSizePicker />}
       <Button size="sm" onClick={() => sheetRef.current && printSheet(sheetRef.current, size)}>
         <PrinterIcon />
         Print
@@ -124,7 +139,7 @@ export function ReceiptPrintButton({ orderId }: { orderId: number }) {
       {isClient &&
         createPortal(
           <div ref={sheetRef} className="receipt-print-sheet" data-paper={size} aria-hidden="true">
-            <BillReceipt orderId={orderId} />
+          <BillReceipt orderId={orderId} showPaymentQr={showPaymentQr} />
           </div>,
           document.body
         )}

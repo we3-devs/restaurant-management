@@ -40,8 +40,16 @@ export default function LoyaltyPage() {
             <CardTitle>Current rules</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div className="col-span-2">
+              <p className="text-sm text-muted-foreground">Earning tiers (rate applies to the full order total)</p>
+              <p className="font-medium">
+                {data?.earningTiers?.length
+                  ? data.earningTiers.map((tier) => `Rs. ${tier.minSpend}–${tier.maxSpend ?? "above"}: ${tier.pointsPerCurrencyUnit} pts/Rs.`).join(" · ")
+                  : `${data?.pointsPerCurrencyUnit ?? "—"} points per currency unit`}
+              </p>
+            </div>
             <div>
-              <p className="text-sm text-muted-foreground">Points per currency unit</p>
+              <p className="text-sm text-muted-foreground">Redemption conversion (points per Rs.)</p>
               <p className="font-medium">{data?.pointsPerCurrencyUnit ?? "—"}</p>
             </div>
             <div>
