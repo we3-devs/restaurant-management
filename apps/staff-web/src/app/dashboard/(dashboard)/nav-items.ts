@@ -58,6 +58,7 @@ export const navGroupDefs: NavGroupDef[] = [
     links: [
       { href: "/dashboard/menu/food-categories", label: "Food Categories", permission: "food-categories.view" },
       { href: "/dashboard/menu/foods", label: "Manage Foods", permission: "foods.view" },
+      { href: "/dashboard/menu/print-menu", label: "Print Menu", permission: "foods.view" },
       { href: "/dashboard/menu/variants", label: "Variants", permission: "food-variants.view" },
       { href: "/dashboard/menu/sub-variants", label: "Sub-variants", permission: "food-variants.view" },
       // The route keeps its old path so existing links and bookmarks still work;
