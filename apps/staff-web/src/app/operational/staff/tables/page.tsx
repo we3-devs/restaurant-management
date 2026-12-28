@@ -4,12 +4,15 @@ import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { MoreHorizontalIcon } from "lucide-react"
 import { Button } from "@rms/ui/button"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@rms/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rms/ui/select"
 import { useKitchenRealtime } from "@rms/api-client/hooks/use-kitchen-realtime"
 import { useOrder } from "@rms/api-client/hooks/use-orders"
 import { useActiveOutlet } from "@rms/api-client/outlet/active-outlet-context"
 import { useDiningTables } from "@rms/api-client/hooks/use-dining-tables"
 import { useDiningAreas } from "@rms/api-client/hooks/use-dining-areas"
-import { useTableSessions, type TableSession } from "@rms/api-client/hooks/use-table-sessions"
+import { useTableSessions, useTransferTableSession, type TableSession } from "@rms/api-client/hooks/use-table-sessions"
+import { toast } from "sonner"
 import { useOrderDeepLink } from "@/features/waiter/use-order-deep-link"
 import { useStartSaleDialogState } from "@/features/waiter/use-start-sale-dialog"
 import { TableActionsDialog } from "@/app/operational/(operational)/floor/table-actions-dialog"
@@ -54,6 +57,9 @@ export default function StaffTablesPage() {
   const { outletId } = useActiveOutlet()
   const [categoryId, setCategoryId] = useState<number | null>(null)
   const [actionsTableId, setActionsTableId] = useState<number | null>(null)
+  const [transferOpen, setTransferOpen] = useState(false)
+  const [transferSourceId, setTransferSourceId] = useState("")
+  const [transferTargetId, setTransferTargetId] = useState("")
   const { activeOrderId, deepLinkTableOrder, effectiveOutletId, isResolvingTableDeepLink, preselectedTableId, needsOrderChooser, deepLinkSession, deepLinkTableForChooser, openOrdersForDeepLinkSession, setChooserDismissedForTableId } = useOrderDeepLink({ basePath: BASE_PATH, outletId, deepLinkOrderId, deepLinkTableId })
   const { data: activeOrder } = useOrder(activeOrderId ?? 0, deepLinkTableOrder)
   const isCancelledOrder = activeOrder?.status === "cancelled"
@@ -67,6 +73,7 @@ export default function StaffTablesPage() {
     [session.diningTableId, session] as const,
     ...(session.mergedDiningTableIds ?? []).map((tableId) => [tableId, session] as const),
   ]))
+  const transferSession = useTransferTableSession(Number(transferSourceId) || 0)
   const startSale = useStartSaleDialogState(preselectedTableId, startSaleKey)
 
   function clearTableDeepLink() {
@@ -84,8 +91,21 @@ export default function StaffTablesPage() {
     if (!open) clearTableDeepLink()
   }
 
+  async function handleTransfer() {
+    if (!transferSourceId || !transferTargetId) return
+    try {
+      await transferSession.mutateAsync({ newDiningTableId: Number(transferTargetId) })
+      toast.success("Table transferred")
+      setTransferOpen(false)
+      setTransferSourceId("")
+      setTransferTargetId("")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to transfer table")
+    }
+  }
+
   return <div className="flex h-full min-h-0 flex-1 flex-col gap-3 overflow-hidden">
-    <div className="flex items-center justify-between gap-2"><h1 className="text-lg font-semibold">{activeOrderId ? "Order" : "Tables"}</h1>{activeOrderId ? <Button variant="outline" size="sm" onClick={() => router.push(BASE_PATH)}>New sale</Button> : effectiveOutletId && !isResolvingTableDeepLink && <Button size="sm" onClick={startSale.openDialog}>Start sale</Button>}</div>
+    <div className="flex items-center justify-between gap-2"><h1 className="text-lg font-semibold">{activeOrderId ? "Order" : "Tables"}</h1>{activeOrderId ? <Button variant="outline" size="sm" onClick={() => router.push(BASE_PATH)}>New sale</Button> : effectiveOutletId && !isResolvingTableDeepLink && <Button size="sm" onClick={() => setTransferOpen(true)}>Transfer table</Button>}</div>
     {!effectiveOutletId ? <p className="text-sm text-muted-foreground">Select an outlet to start.</p> : !activeOrderId ? <div className="flex-1 overflow-y-auto"><div className="space-y-5">{diningAreas.data?.data.map((area) => {
       const areaTables = tables.data?.data.filter((table) => table.diningAreaId === area.id) ?? []
       return <section key={area.id} className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3 sm:p-4">
@@ -96,6 +116,16 @@ export default function StaffTablesPage() {
     {tables.data?.data.some((table) => !diningAreas.data?.data.some((area) => area.id === table.diningAreaId)) && <section className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3 sm:p-4"><h2 className="text-sm font-semibold">Other tables</h2><div className="flex flex-wrap items-start gap-3">{tables.data.data.filter((table) => !diningAreas.data?.data.some((area) => area.id === table.diningAreaId)).map((table) => <TableEntry key={table.id} table={table} session={activeSessionByTable.get(table.id)} onSelect={() => router.push(`${BASE_PATH}?tableId=${table.id}&startSaleKey=${Date.now()}`)} onMore={() => setActionsTableId(table.id)} />)}</div></section>}
     {!tables.isLoading && tables.data?.data.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No tables configured for this outlet.</p>}</div></div> : isCancelledOrder ? <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center"><p className="text-sm font-medium">This order was cancelled</p><p className="text-sm text-muted-foreground">It can no longer be edited.</p><Button onClick={() => router.push(BASE_PATH)}>Back to tables</Button></div> : <LocalCartProvider orderId={activeOrderId}><div className="flex flex-1 flex-col gap-3 overflow-hidden xl:flex-row"><div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden"><FoodGrid categoryId={categoryId} onCategoryChange={setCategoryId} /></div><FloatingCart orderId={activeOrderId} basePath={BASE_PATH} /></div></LocalCartProvider>}
     {actionsTableId !== null && tables.data?.data.find((table) => table.id === actionsTableId) && <TableActionsDialog table={tables.data.data.find((table) => table.id === actionsTableId)!} onClose={() => setActionsTableId(null)} basePath={BASE_PATH} />}
+    <Dialog open={transferOpen} onOpenChange={(open) => { setTransferOpen(open); if (!open) { setTransferSourceId(""); setTransferTargetId("") } }}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Transfer table</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1.5"><p className="text-sm font-medium">From</p><Select value={transferSourceId} onValueChange={(value) => { setTransferSourceId(value ?? ""); setTransferTargetId("") }}><SelectTrigger className="w-full"><SelectValue placeholder="Select an occupied table" /></SelectTrigger><SelectContent>{(sessions.data?.data ?? []).filter((session) => session.status === "active").map((session) => { const source = tables.data?.data.find((table) => table.id === session.diningTableId); return source ? <SelectItem key={session.id} value={String(session.id)}>{source.name}</SelectItem> : null })}</SelectContent></Select></div>
+          <div className="space-y-1.5"><p className="text-sm font-medium">To</p><Select value={transferTargetId} onValueChange={(value) => setTransferTargetId(value ?? "")} disabled={!transferSourceId}><SelectTrigger className="w-full"><SelectValue placeholder="Select a free table" /></SelectTrigger><SelectContent>{(tables.data?.data ?? []).filter((table) => table.status === "available").map((table) => <SelectItem key={table.id} value={String(table.id)}>{table.name}</SelectItem>)}</SelectContent></Select></div>
+          <Button className="w-full" onClick={handleTransfer} disabled={!transferSourceId || !transferTargetId || transferSession.isPending}>{transferSession.isPending ? "Transferring..." : "Confirm transfer"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
     {(startSale.mounted || needsOrderChooser) && effectiveOutletId && <StartSaleDialog open={startSale.open || needsOrderChooser} onOpenChange={(open) => { handleStartSaleOpenChange(open); if (!open && needsOrderChooser) setChooserDismissedForTableId(Number(deepLinkTableId)) }} outletId={effectiveOutletId} onSaleStarted={(orderId) => { startSale.onOpenChange(false); router.push(`${BASE_PATH}?orderId=${orderId}`) }} preselectedTableId={preselectedTableId} tables={tables.data?.data ?? []} tableSessionIdForChooser={needsOrderChooser ? deepLinkSession?.id : undefined} tableName={deepLinkTableForChooser?.name} openOrders={needsOrderChooser ? openOrdersForDeepLinkSession : undefined} />}
   </div>
 }

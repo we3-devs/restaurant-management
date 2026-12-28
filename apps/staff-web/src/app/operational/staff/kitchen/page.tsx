@@ -132,14 +132,14 @@ export default function StaffKitchenPage() {
             </div>
           </div>
 
-          <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto px-0.5 pb-8 pt-2 lg:grid-cols-2 2xl:grid-cols-3">
-            {visibleTickets.length === 0 ? (
-              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center">
-                <ChefHatIcon className="size-8 text-muted-foreground" />
-                <p className="text-sm font-medium">Nothing left to prepare</p>
-              </div>
-            ) : (
-              visibleTickets.map((ticket) => (
+          {visibleTickets.length === 0 ? (
+            <div className="flex min-h-48 flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center">
+              <ChefHatIcon className="size-8 text-muted-foreground" />
+              <p className="text-sm font-medium">Nothing left to prepare</p>
+            </div>
+          ) : (
+            <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto px-0.5 pb-8 pt-2 lg:grid-cols-2 2xl:grid-cols-3">
+              {visibleTickets.map((ticket) => (
                 <MobileTicketCard
                   key={ticket.id}
                   ticket={ticket}
@@ -148,9 +148,9 @@ export default function StaffKitchenPage() {
                   canMarkReady
                   canCancel={!isKitchenStaff}
                 />
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </>
       )}
     </div>
