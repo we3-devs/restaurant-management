@@ -912,7 +912,11 @@ export class TableSessionsService {
         `SELECT COUNT(DISTINCT customer_id)::int AS count FROM table_session_customers WHERE table_session_id = $1`,
         [target.id],
       );
-      target.guestCount = Math.max(Number(memberCount[0]?.count ?? 0), target.guestCount, sourceSession.guestCount);
+      target.guestCount = dto.guestCount ?? Math.max(
+        Number(memberCount[0]?.count ?? 0),
+        target.guestCount,
+        sourceSession.guestCount,
+      );
       sourceSession.status = 'completed';
       sourceSession.endedAt = new Date();
       sourceSession.endedBy = mergedBy;

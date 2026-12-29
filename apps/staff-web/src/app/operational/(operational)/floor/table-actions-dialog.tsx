@@ -112,6 +112,7 @@ export function TableActionsDialog({
   const [transferTargetId, setTransferTargetId] = useState("")
   const [showCombine, setShowCombine] = useState(false)
   const [combineTargetId, setCombineTargetId] = useState("")
+  const [combineGuestCount, setCombineGuestCount] = useState("")
   const { data: availableTables } = useDiningTables(
     { outletId: table.outletId, status: "available", limit: 100 },
     { enabled: showTransfer },
@@ -239,9 +240,10 @@ export function TableActionsDialog({
   }
 
   async function handleCombine() {
-    if (!combineTargetId) return
+    const guestCount = Number(combineGuestCount)
+    if (!combineTargetId || !Number.isInteger(guestCount) || guestCount < 1) return
     try {
-      await mergeSession.mutateAsync(Number(combineTargetId))
+      await mergeSession.mutateAsync({ targetDiningTableId: Number(combineTargetId), guestCount })
       toast.success("Orders combined and source table freed")
       onClose()
     } catch (error) {
@@ -402,12 +404,23 @@ export function TableActionsDialog({
               </div>
             </div> : showCombine ? <div className="space-y-2">
               <p className="text-sm text-muted-foreground">Move this table’s open orders into another occupied table and free this table.</p>
-              <Select value={combineTargetId} onValueChange={(value) => setCombineTargetId(value ?? "")}>
+              <Select value={combineTargetId} onValueChange={(value) => {
+                const nextTargetId = value ?? ""
+                setCombineTargetId(nextTargetId)
+                const targetSession = sessions?.data.find((session) =>
+                  session.diningTableId === Number(nextTargetId) || session.mergedDiningTableIds?.includes(Number(nextTargetId)),
+                )
+                setCombineGuestCount(String(activeSession.guestCount + (targetSession?.guestCount ?? 0)))
+              }}>
                 <SelectTrigger className="w-full"><SelectValue placeholder="Select an occupied table" /></SelectTrigger>
                 <SelectContent>{occupiedTables?.data.filter((candidate) => candidate.id !== table.id && !activeSession.mergedDiningTableIds?.includes(candidate.id)).map((candidate) => <SelectItem key={candidate.id} value={String(candidate.id)}>{candidate.name}</SelectItem>)}</SelectContent>
               </Select>
+              <div className="space-y-1">
+                <Label htmlFor="combined-guest-count">Guest count for combined table</Label>
+                <Input id="combined-guest-count" type="number" min={1} step={1} value={combineGuestCount} onChange={(event) => setCombineGuestCount(event.target.value)} />
+              </div>
               <div className="flex gap-2">
-                <Button onClick={handleCombine} disabled={!combineTargetId || mergeSession.isPending}>{mergeSession.isPending ? "Combining..." : "Confirm combine"}</Button>
+                <Button onClick={handleCombine} disabled={!combineTargetId || !Number.isInteger(Number(combineGuestCount)) || Number(combineGuestCount) < 1 || mergeSession.isPending}>{mergeSession.isPending ? "Combining..." : "Confirm combine"}</Button>
                 <Button variant="ghost" onClick={() => setShowCombine(false)}>Cancel</Button>
               </div>
             </div> : showTransfer ? <div className="space-y-2">
