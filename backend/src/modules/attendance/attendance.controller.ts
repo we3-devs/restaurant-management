@@ -54,7 +54,7 @@ export class AttendanceController {
   ) {
     this.assertTenant(request, dto.tenantId);
     await this.outletAccess.assertOutletAccess(user.id, dto.outletId);
-    return this.attendanceService.setupQrCodes(dto.outletId, user.id);
+    return this.attendanceService.setupQrCodes(dto.outletId, user.id, request.tenantId!);
   }
 
   @Post('qr/scan')

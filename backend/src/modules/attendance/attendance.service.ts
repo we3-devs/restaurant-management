@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -53,7 +54,14 @@ export class AttendanceService {
     private readonly auditLogsService: AuditLogsService,
   ) {}
 
-  async setupQrCodes(outletId: number, createdBy: number) {
+  async setupQrCodes(outletId: number, createdBy: number, tenantId: number) {
+    const outlet = await this.dataSource.query(
+      'SELECT id FROM outlets WHERE id = $1 AND tenant_id = $2 LIMIT 1',
+      [outletId, tenantId],
+    );
+    if (!outlet.length) {
+      throw new ForbiddenException('Outlet does not belong to the authenticated tenant');
+    }
     const existing = await this.qrStationRepo.find({ where: { outletId } });
     const rows = (['clock-in', 'clock-out'] as const).map((action) => {
       const station = existing.find((item) => item.action === action);
@@ -64,13 +72,10 @@ export class AttendanceService {
       ...(row.station ?? {}), outletId, action: row.action, token: row.token,
       tokenHash: row.tokenHash, createdBy: row.station?.createdBy ?? createdBy,
     })));
-    const profileUrl = (process.env.OPERATIONAL_WEB_URL ?? process.env.FRONTEND_URL?.split(',')[0] ?? 'http://localhost:3100').replace(/\/$/, '') + '/operational/staff/profile';
     return {
       outletId,
       clockInToken: rows[0].token,
       clockOutToken: rows[1].token,
-      clockInUrl: `${profileUrl}?attendanceToken=${encodeURIComponent(rows[0].token)}`,
-      clockOutUrl: `${profileUrl}?attendanceToken=${encodeURIComponent(rows[1].token)}`,
       warning: 'These QR codes are permanent. You can open this page again to view or print them.',
     };
   }

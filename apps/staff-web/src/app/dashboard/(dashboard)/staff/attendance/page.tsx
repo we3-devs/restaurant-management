@@ -93,11 +93,15 @@ export default function AttendancePage() {
     }
     setQrLoading(true)
     try {
-      const result = await apiClient<{ clockInUrl: string; clockOutUrl: string }>("/attendance/qr/setup", {
+      const result = await apiClient<{ clockInToken: string; clockOutToken: string }>("/attendance/qr/setup", {
         method: "POST",
         body: JSON.stringify({ outletId: selectedOutletId, tenantId: activeOutlet?.tenantId }),
       })
-      setQrSetup(result)
+      const profileUrl = `${window.location.origin}/operational/staff/profile`
+      setQrSetup({
+        clockInUrl: `${profileUrl}?attendanceToken=${encodeURIComponent(result.clockInToken)}`,
+        clockOutUrl: `${profileUrl}?attendanceToken=${encodeURIComponent(result.clockOutToken)}`,
+      })
       toast.success("Attendance QR codes loaded")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create QR codes")
