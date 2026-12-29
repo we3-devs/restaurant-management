@@ -290,6 +290,8 @@ export function useMergeTableSession(id: number) {
       queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.lists(), refetchType: "all" })
       queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.detail(id) })
       queryClient.invalidateQueries({ queryKey: queryKeys.diningTables.lists(), refetchType: "all" })
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all, refetchType: "all" })
+      queryClient.invalidateQueries({ queryKey: queryKeys.kitchenTickets.lists(), refetchType: "all" })
     },
   })
 }

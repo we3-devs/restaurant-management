@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { toast } from "sonner"
-import { SearchIcon, UtensilsIcon } from "lucide-react"
+import { MinusIcon, PlusIcon, SearchIcon, UtensilsIcon } from "lucide-react"
 
 import { Badge } from "@rms/ui/badge"
 import { Card, CardContent } from "@rms/ui/card"
@@ -37,6 +37,7 @@ function useColumnCount() {
 export function FoodGrid({ categoryId, onCategoryChange }: { categoryId: number | null; onCategoryChange: (categoryId: number | null) => void }) {
   const [search, setSearch] = useState("")
   const [variantFood, setVariantFood] = useState<Food | null>(null)
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({})
   const { outletId } = useActiveOutlet()
   const { data: menu, isLoading } = useMenu(outletId)
   const localCart = useLocalCartContext()
@@ -144,46 +145,59 @@ export function FoodGrid({ categoryId, onCategoryChange }: { categoryId: number 
     return localCart.items.filter((item) => item.foodId === food.id)
   }
 
-  function cartItemAvailable(item: (typeof localCart.items)[number]) {
-    const variants = menu?.foodVariants.filter((variant) => variant.foodId === item.foodId) ?? []
-    const selectedVariant = item.foodVariantId !== null
-      ? variants.find((variant) => variant.id === item.foodVariantId)
-      : variants.find((variant) => variant.isDefault) ?? variants[0]
-    if (selectedVariant?.inventoryAvailable === false) return false
-    if (selectedVariant?.availableQuantity == null) return true
-    const inCart = localCart.items
-      .filter((cartItem) => cartItem.foodId === item.foodId && cartItem.foodVariantId === item.foodVariantId)
-      .reduce((sum, cartItem) => sum + cartItem.quantity, 0)
-    return inCart < selectedVariant.availableQuantity
-  }
-
-  function canRepeatFood(food: Food) {
-    const lastItem = foodCartItems(food).at(-1)
-    return lastItem ? cartItemAvailable(lastItem) : foodAvailable(food)
-  }
-
   function foodQuantity(food: Food) {
     return foodCartItems(food).reduce((sum, item) => sum + item.quantity, 0)
   }
 
-  function handleRepeat(food: Food) {
-    const lastItem = foodCartItems(food).at(-1)
-    if (!lastItem) {
-      handleAdd(food)
+  function handleSetQuantity(food: Food, requestedQuantity: number) {
+    const currentItems = foodCartItems(food)
+    const currentQuantity = currentItems.reduce((sum, item) => sum + item.quantity, 0)
+    if (!Number.isInteger(requestedQuantity) || requestedQuantity < 0) {
+      setQuantityDrafts((drafts) => ({ ...drafts, [food.id]: String(currentQuantity) }))
       return
     }
-    if (!cartItemAvailable(lastItem)) {
-      toast.error(`${lastItem.foodName} has reached its available stock limit`, { duration: 2200 })
+    if (requestedQuantity === currentQuantity) return
+    if (requestedQuantity === 0) {
+      for (const item of currentItems) localCart.removeItem(item.localId)
       return
     }
-    localCart.updateQuantity(lastItem.localId, lastItem.quantity + 1)
-  }
 
-  function handleDecrease(food: Food) {
-    const lastItem = foodCartItems(food).at(-1)
-    if (!lastItem) return
-    if (lastItem.quantity === 1) localCart.removeItem(lastItem.localId)
-    else localCart.updateQuantity(lastItem.localId, lastItem.quantity - 1)
+    if (requestedQuantity > currentQuantity) {
+      const lastItem = currentItems.at(-1)
+      if (!lastItem) return
+      const variants = variantsForFood(food)
+      const selectedVariant = lastItem.foodVariantId === null
+        ? variants.find((variant) => variant.isDefault) ?? variants[0]
+        : variants.find((variant) => variant.id === lastItem.foodVariantId)
+      const inCartForVariant = localCart.items
+        .filter((item) => item.foodId === food.id && item.foodVariantId === lastItem.foodVariantId)
+        .reduce((sum, item) => sum + item.quantity, 0)
+      const requestedIncrease = requestedQuantity - currentQuantity
+      const availableToAdd = selectedVariant?.availableQuantity == null
+        ? Number.POSITIVE_INFINITY
+        : Math.max(0, selectedVariant.availableQuantity - inCartForVariant)
+      if (selectedVariant?.inventoryAvailable === false || requestedIncrease > availableToAdd) {
+        toast.error(selectedVariant?.inventoryAvailable === false
+          ? `${lastItem.foodName} is out of stock`
+          : `Only ${Math.max(0, currentQuantity + availableToAdd)} ${lastItem.foodName} available`, { duration: 2200 })
+        setQuantityDrafts((drafts) => ({ ...drafts, [food.id]: String(currentQuantity) }))
+        return
+      }
+      localCart.updateQuantity(lastItem.localId, lastItem.quantity + requestedIncrease)
+      return
+    }
+
+    let removeCount = currentQuantity - requestedQuantity
+    for (const item of [...currentItems].reverse()) {
+      if (removeCount <= 0) break
+      if (removeCount >= item.quantity) {
+        localCart.removeItem(item.localId)
+        removeCount -= item.quantity
+      } else {
+        localCart.updateQuantity(item.localId, item.quantity - removeCount)
+        removeCount = 0
+      }
+    }
   }
 
   return (
@@ -261,12 +275,46 @@ export function FoodGrid({ categoryId, onCategoryChange }: { categoryId: number 
           )}
                           {foodQuantity(food) > 0 ? (
                             <div className="flex items-center gap-0.5 rounded-md border bg-background p-0.5" onClick={(event) => event.stopPropagation()}>
-                              <button type="button" onClick={() => handleDecrease(food)} className="rounded p-1 hover:bg-muted" aria-label={`Decrease ${food.name}`}>
-                                −
+                              <button
+                                type="button"
+                                aria-label={`Decrease ${food.name}`}
+                                onPointerDown={(event) => event.preventDefault()}
+                                onClick={() => {
+                                  const displayedQuantity = Number(quantityDrafts[food.id] ?? foodQuantity(food))
+                                  handleSetQuantity(food, Math.max(0, displayedQuantity - 1))
+                                  setQuantityDrafts((drafts) => { const next = { ...drafts }; delete next[food.id]; return next })
+                                }}
+                                className="rounded p-1 hover:bg-muted"
+                              >
+                                <MinusIcon className="size-3.5" />
                               </button>
-                              <span className="min-w-5 text-center text-xs font-semibold tabular-nums">{foodQuantity(food)}</span>
-                              <button type="button" onClick={() => handleRepeat(food)} disabled={!canRepeatFood(food)} className="rounded bg-primary px-1.5 py-1 text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Add same ${food.name}`}>
-                                +
+                              <input
+                                type="number"
+                                min={0}
+                                step={1}
+                                aria-label={`Quantity of ${food.name}`}
+                                value={quantityDrafts[food.id] ?? String(foodQuantity(food))}
+                                onChange={(event) => setQuantityDrafts((drafts) => ({ ...drafts, [food.id]: event.target.value }))}
+                                onBlur={() => {
+                                  const draft = quantityDrafts[food.id]
+                                  if (draft !== undefined) handleSetQuantity(food, Number(draft))
+                                  setQuantityDrafts((drafts) => { const next = { ...drafts }; delete next[food.id]; return next })
+                                }}
+                                onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }}
+                                className="w-12 bg-transparent px-1 py-1 text-center text-xs font-semibold tabular-nums outline-none"
+                              />
+                              <button
+                                type="button"
+                                aria-label={`Add same ${food.name}`}
+                                onPointerDown={(event) => event.preventDefault()}
+                                onClick={() => {
+                                  const displayedQuantity = Number(quantityDrafts[food.id] ?? foodQuantity(food))
+                                  handleSetQuantity(food, displayedQuantity + 1)
+                                  setQuantityDrafts((drafts) => { const next = { ...drafts }; delete next[food.id]; return next })
+                                }}
+                                className="rounded bg-primary p-1 text-primary-foreground hover:bg-primary/90"
+                              >
+                                <PlusIcon className="size-3.5" />
                               </button>
                             </div>
                           ) : variantsForFood(food).length > 1 ? (

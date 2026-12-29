@@ -872,6 +872,13 @@ export class TableSessionsService {
         throw new ConflictException(`Table session ${id} is no longer open`);
       }
 
+      await this.mergeOpenOrdersIntoOne(
+        manager,
+        target.id,
+        sourceSession.id,
+        mergedBy,
+      );
+
       await manager.query(
         `UPDATE orders SET table_session_id = $1 WHERE table_session_id = $2 AND status NOT IN ('completed', 'cancelled')`,
         [target.id, sourceSession.id],
@@ -922,6 +929,119 @@ export class TableSessionsService {
     }
 
     return mergedSession;
+  }
+
+  /** Consolidates the active order records from both sessions into one bill. */
+  private async mergeOpenOrdersIntoOne(
+    manager: EntityManager,
+    targetSessionId: number,
+    sourceSessionId: number,
+    mergedBy: number,
+  ): Promise<void> {
+    const activeOrders = await manager.createQueryBuilder(Order, 'order')
+      .setLock('pessimistic_write')
+      .where('order.tableSessionId IN (:...sessionIds)', {
+        sessionIds: [targetSessionId, sourceSessionId],
+      })
+      .andWhere("order.status NOT IN ('completed', 'cancelled')")
+      .orderBy('order.createdAt', 'ASC')
+      .getMany();
+    if (activeOrders.length < 2) return;
+
+    const targetOrder = activeOrders.find(
+      (order) => order.tableSessionId === targetSessionId,
+    ) ?? activeOrders[0];
+    if (activeOrders.some((order) => order.invoiceNumber)) {
+      throw new ConflictException(
+        'Orders with generated invoices cannot be combined into one order',
+      );
+    }
+
+    const sourceOrders = activeOrders.filter((order) => order.id !== targetOrder.id);
+    const sourceOrderIds = sourceOrders.map((order) => order.id);
+    const sum = (read: (order: Order) => number) =>
+      activeOrders.reduce((total, order) => total + Number(read(order) || 0), 0);
+
+    // Keep item IDs intact so kitchen tickets, item notes and ingredient
+    // reservations remain attached while the items move to the single bill.
+    await manager.query(
+      `UPDATE order_items SET order_id = $1, table_session_id = $2 WHERE order_id = ANY($3::bigint[])`,
+      [targetOrder.id, targetSessionId, sourceOrderIds],
+    );
+    for (const table of [
+      'kitchen_tickets',
+      'order_payments',
+      'order_assignments',
+      'customer_credit_transactions',
+      'loyalty_transactions',
+    ]) {
+      await manager.query(
+        `UPDATE ${table} SET order_id = $1 WHERE order_id = ANY($2::bigint[])`,
+        [targetOrder.id, sourceOrderIds],
+      );
+    }
+
+    const statusRank: Record<string, number> = {
+      pending: 0,
+      accepted: 1,
+      preparing: 2,
+      partially_ready: 3,
+      ready: 4,
+      partially_served: 5,
+      served: 6,
+    };
+    targetOrder.status = activeOrders.reduce((mostAdvanced, order) =>
+      (statusRank[order.status] ?? -1) > (statusRank[mostAdvanced] ?? -1)
+        ? order.status
+        : mostAdvanced,
+    targetOrder.status);
+    targetOrder.subtotal = sum((order) => order.subtotal);
+    targetOrder.discountType = null;
+    targetOrder.discountValue = 0;
+    targetOrder.discountAmount = sum((order) => order.discountAmount);
+    targetOrder.serviceChargeAmount = sum((order) => order.serviceChargeAmount);
+    targetOrder.taxAmount = sum((order) => order.taxAmount);
+    targetOrder.grandTotal = sum((order) => order.grandTotal);
+    targetOrder.paidAmount = sum((order) => order.paidAmount);
+    targetOrder.dueAmount = Math.max(0, targetOrder.grandTotal - targetOrder.paidAmount);
+    targetOrder.refundedAmount = sum((order) => order.refundedAmount);
+    targetOrder.loyaltyPointsEarned = sum((order) => order.loyaltyPointsEarned);
+    targetOrder.loyaltyPointsRedeemed = sum((order) => order.loyaltyPointsRedeemed);
+    targetOrder.loyaltyDiscountAmount = sum((order) => order.loyaltyDiscountAmount);
+    targetOrder.updatedBy = mergedBy;
+    targetOrder.paymentStatus = targetOrder.grandTotal <= 0.009
+      ? 'unpaid'
+      : targetOrder.dueAmount <= 0.009
+      ? 'paid'
+      : targetOrder.paidAmount > 0.009
+        ? 'partial'
+        : 'unpaid';
+    await manager.save(targetOrder);
+
+    const endedAt = new Date();
+    for (const order of sourceOrders) {
+      order.tableSessionId = targetSessionId;
+      order.status = 'cancelled';
+      order.paymentStatus = 'cancelled';
+      order.cancelledAt = endedAt;
+      order.cancelledBy = mergedBy;
+      order.cancelReason = `Merged into order ${targetOrder.orderNumber}`;
+      order.updatedBy = mergedBy;
+      order.subtotal = 0;
+      order.discountType = null;
+      order.discountValue = 0;
+      order.discountAmount = 0;
+      order.serviceChargeAmount = 0;
+      order.taxAmount = 0;
+      order.grandTotal = 0;
+      order.paidAmount = 0;
+      order.dueAmount = 0;
+      order.refundedAmount = 0;
+      order.loyaltyPointsEarned = 0;
+      order.loyaltyPointsRedeemed = 0;
+      order.loyaltyDiscountAmount = 0;
+    }
+    await manager.save(sourceOrders);
   }
 
   private async assertNoOpenSession(

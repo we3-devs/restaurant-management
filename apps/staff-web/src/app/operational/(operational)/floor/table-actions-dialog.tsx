@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
-import { ArrowRightIcon, ClockIcon, MinusIcon, PlusIcon, SearchIcon, UsersIcon, XIcon } from "lucide-react"
+import { ArrowRightIcon, ClockIcon, PlusIcon, SearchIcon, UsersIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { useCurrentUser } from "@rms/auth/current-user-context"
@@ -84,6 +84,8 @@ export function TableActionsDialog({
   )
 
   const updateGuestCount = useSetTableSessionGuestCount(activeSession?.id ?? 0)
+  const [guestCountInput, setGuestCountInput] = useState(String(activeSession?.guestCount ?? 1))
+  useEffect(() => setGuestCountInput(String(activeSession?.guestCount ?? 1)), [activeSession?.guestCount])
   const { data: orders } = useOrders({
     tableSessionId: activeSession?.id,
     limit: 50,
@@ -216,6 +218,15 @@ export function TableActionsDialog({
     }
   }
 
+  function saveGuestCountInput() {
+    const guestCount = Number(guestCountInput)
+    if (Number.isInteger(guestCount) && guestCount >= 1 && guestCount !== activeSession?.guestCount) {
+      updateGuestCount.mutate(guestCount)
+    } else {
+      setGuestCountInput(String(activeSession?.guestCount ?? 1))
+    }
+  }
+
   async function handleTransfer() {
     if (!transferTargetId) return
     try {
@@ -322,9 +333,8 @@ export function TableActionsDialog({
               <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
                 <div className="flex items-center gap-1 rounded-lg border bg-card px-1">
                   <UsersIcon className="ml-2 size-4 shrink-0 text-muted-foreground" />
-                  <button type="button" aria-label="Decrease guest count" disabled={activeSession.guestCount <= 1 || updateGuestCount.isPending} onClick={() => updateGuestCount.mutate(activeSession.guestCount - 1)} className="flex size-8 items-center justify-center rounded-md hover:bg-muted disabled:opacity-40"><MinusIcon className="size-4" /></button>
-                  <span className="min-w-8 text-center text-sm tabular-nums">{activeSession.guestCount}/{table.capacity}</span>
-                  <button type="button" aria-label="Increase guest count" disabled={updateGuestCount.isPending} onClick={() => updateGuestCount.mutate(activeSession.guestCount + 1)} className="flex size-8 items-center justify-center rounded-md hover:bg-muted"><PlusIcon className="size-4" /></button>
+                  <input type="number" min={1} step={1} aria-label="Guest count" value={guestCountInput} disabled={updateGuestCount.isPending} onChange={(event) => setGuestCountInput(event.target.value)} onBlur={saveGuestCountInput} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }} className="w-12 bg-transparent text-center text-sm tabular-nums outline-none disabled:opacity-50" />
+                  <span className="pr-2 text-sm text-muted-foreground">/{table.capacity}</span>
                 </div>
                 {formatSeatedFor(activeSession.startedAt) && <div className="flex items-center gap-2 text-xs text-muted-foreground"><ClockIcon className="size-4 shrink-0" /><span className="capitalize">{formatSeatedFor(activeSession.startedAt)}</span></div>}
               </div>
