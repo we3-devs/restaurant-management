@@ -25,7 +25,7 @@ import { apiClient } from "@rms/api-client/client"
 import { queryKeys } from "@rms/api-client/query-keys"
 import { toQueryString, type PaginatedResponse } from "@rms/api-client/types"
 import { useCreateCustomer, useCustomers } from "@rms/api-client/hooks/use-customers"
-import type { DiningTable } from "@rms/api-client/hooks/use-dining-tables"
+import { useDiningTables, type DiningTable } from "@rms/api-client/hooks/use-dining-tables"
 import { useOrders, type OrderItem } from "@rms/api-client/hooks/use-orders"
 import { useCreateReservation, type Reservation } from "@rms/api-client/hooks/use-reservations"
 import {
@@ -33,6 +33,7 @@ import {
   useSetTableSessionGuestCount,
   useSetTableSessionCustomer,
   useTableSessions,
+  useTransferTableSession,
 } from "@rms/api-client/hooks/use-table-sessions"
 import { TableQrCode } from "./table-qr-code"
 import { OrderPaymentDialog } from "../pos/order-payment-dialog"
@@ -101,6 +102,13 @@ export function TableActionsDialog({
 
 
   const endSession = useEndTableSession(activeSession?.id ?? 0)
+  const transferSession = useTransferTableSession(activeSession?.id ?? 0)
+  const [showTransfer, setShowTransfer] = useState(false)
+  const [transferTargetId, setTransferTargetId] = useState("")
+  const { data: availableTables } = useDiningTables(
+    { outletId: table.outletId, status: "available", limit: 100 },
+    { enabled: showTransfer },
+  )
   const setSessionCustomer = useSetTableSessionCustomer(activeSession?.id ?? 0)
   const [showCustomerPicker, setShowCustomerPicker] = useState(false)
   const [sessionCustomerId, setSessionCustomerId] = useState("")
@@ -182,6 +190,17 @@ export function TableActionsDialog({
       setSessionCustomerId("")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to update customer")
+    }
+  }
+
+  async function handleTransfer() {
+    if (!transferTargetId) return
+    try {
+      await transferSession.mutateAsync({ newDiningTableId: Number(transferTargetId) })
+      toast.success("Table transferred")
+      onClose()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to transfer table")
     }
   }
 
@@ -329,11 +348,22 @@ export function TableActionsDialog({
                   </> : null}
             </section>
 
-            <div className="grid grid-cols-2 gap-2">
+            {showTransfer ? <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">Move this session and its open orders to a free table.</p>
+              <Select value={transferTargetId} onValueChange={(value) => setTransferTargetId(value ?? "")}>
+                <SelectTrigger className="w-full"><SelectValue placeholder="Select a free table" /></SelectTrigger>
+                <SelectContent>{availableTables?.data.filter((candidate) => candidate.id !== table.id).map((candidate) => <SelectItem key={candidate.id} value={String(candidate.id)}>{candidate.name}</SelectItem>)}</SelectContent>
+              </Select>
+              <div className="flex gap-2">
+                <Button onClick={handleTransfer} disabled={!transferTargetId || transferSession.isPending}>{transferSession.isPending ? "Transferring..." : "Confirm transfer"}</Button>
+                <Button variant="ghost" onClick={() => setShowTransfer(false)}>Cancel</Button>
+              </div>
+            </div> : <div className="grid grid-cols-2 gap-2">
               <Button className={!isCashier || !activeOrder ? "col-span-2" : ""} onClick={handleViewOrder}>View / add items</Button>
               {isCashier && activeOrder && <Button variant="outline" onClick={() => setPaymentOpen(true)}>Pay</Button>}
+              {activeSession?.diningTableId === table.id && <Button className="col-span-2" variant="outline" onClick={() => setShowTransfer(true)}>Transfer table</Button>}
               {!isWaiter && <Button className="col-span-2 w-full" variant="destructive" onClick={handleEnd} disabled={endSession.isPending}>{endSession.isPending ? "Closing..." : activeOrder ? "End session" : "Close table (no order)"}</Button>}
-            </div>
+            </div>}
 
           </div>
         )}

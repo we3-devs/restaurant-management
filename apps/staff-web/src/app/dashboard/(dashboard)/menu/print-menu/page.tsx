@@ -284,6 +284,8 @@ export default function PrintMenuPage() {
   const [template, setTemplate] = useState<MenuTemplate>("Ribbon")
   const [accentOverride, setAccentOverride] = useState("")
   const [background, setBackground] = useState("#ffffff")
+  const [backgroundImage, setBackgroundImage] = useState("")
+  const [watermarkIntensity, setWatermarkIntensity] = useState(15)
   const [textColorOverride, setTextColorOverride] = useState("")
   const [columns, setColumns] = useState<1 | 2>(2)
   const [showPhotos, setShowPhotos] = useState(true)
@@ -444,6 +446,17 @@ export default function PrintMenuPage() {
     setLogoOverride(dataUrl)
   }
 
+  async function loadBackgroundImage(file?: File) {
+    if (!file || !file.type.startsWith("image/")) return
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(file)
+    })
+    setBackgroundImage(dataUrl)
+  }
+
   usePageTitle("Print Menu")
 
   return (
@@ -544,6 +557,19 @@ export default function PrintMenuPage() {
             <input id="menu-text-color" aria-label="Menu text colour" type="color" value={textColor} onChange={(event) => setTextColorOverride(event.target.value)} className="h-7 w-12 cursor-pointer border bg-background p-0.5" />
           </div>
 
+          <div className="space-y-2 border-t pt-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Page watermark</p>
+            <Label htmlFor="menu-watermark" className="flex cursor-pointer items-center gap-2 text-sm font-normal">
+              <UploadIcon className="size-4" /> Choose image
+              <input id="menu-watermark" type="file" accept="image/*" onChange={(event) => void loadBackgroundImage(event.target.files?.[0])} className="max-w-[165px] text-xs file:mr-2 file:rounded file:border-0 file:bg-muted file:px-2 file:py-1" />
+            </Label>
+            {backgroundImage && <>
+              <label htmlFor="menu-watermark-intensity" className="flex items-center justify-between text-xs"><span>Intensity</span><span>{watermarkIntensity}%</span></label>
+              <input id="menu-watermark-intensity" aria-label="Watermark intensity" type="range" min="0" max="50" step="1" value={watermarkIntensity} onChange={(event) => setWatermarkIntensity(Number(event.target.value))} className="w-full accent-primary" />
+              <button type="button" onClick={() => setBackgroundImage("")} className="text-xs text-muted-foreground underline">Remove watermark</button>
+            </>}
+          </div>
+
           <div className="flex gap-2">
             {([1, 2] as const).map((count) => <button key={count} type="button" aria-pressed={columns === count} onClick={() => setColumns(count)} className={`rounded-lg border px-3 py-2 text-xs font-medium ${columns === count ? "border-slate-900 bg-slate-900 text-white" : "bg-background hover:bg-muted"}`}>{count} column{count === 1 ? "" : "s"}</button>)}
           </div>
@@ -609,16 +635,17 @@ export default function PrintMenuPage() {
               <div className="print-menu-pages flex w-max min-w-full flex-col items-center gap-5 px-2 py-2 print:block print:px-0 print:py-0" style={{ zoom: previewScale }}>
                 {previewPages.map((page, pageIndex) => (
                   <article key={pageIndex} className="print-menu-sheet overflow-hidden border border-slate-200 shadow-sm print:overflow-hidden print:shadow-none" style={{ backgroundColor: template === "Night" ? "#111827" : background, color: textColor }}>
-                    <header className="print-menu-running-header">
+                    {backgroundImage && <img aria-hidden="true" src={backgroundImage} alt="" className="pointer-events-none absolute inset-0 z-0 size-full object-cover" style={{ opacity: watermarkIntensity / 100 }} />}
+                    <header className="print-menu-running-header z-10">
                       {logo && <img src={logo} alt="" className="size-8 shrink-0 object-contain" />}
                       <p className="min-w-0 flex-1 truncate text-sm font-semibold"><EditableText value={restaurantName} editable label="Restaurant heading" onCommit={(value) => setHeading(value)} /></p>
                       <EditableText value={headerRightText} editable label="Header right text" onCommit={setHeaderRightOverride} className="shrink-0 text-[9px] opacity-70" />
                     </header>
-                    <footer className="print-menu-running-footer" style={{ color: textColor, opacity: 0.65 }}>
+                    <footer className="print-menu-running-footer z-10" style={{ color: textColor, opacity: 0.65 }}>
                       <EditableText value={footerLeftText} editable label="Footer left text" onCommit={setFooterLeftOverride} className="min-w-0 flex-1 truncate" />
                       <EditableText value={footerRightText} editable label="Footer right text" onCommit={setFooterRightOverride} className="shrink-0 truncate" />
                     </footer>
-                    <div className="print-menu-page-content" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+                    <div className="print-menu-page-content z-10" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
                       {page.columns.map((column, columnIndex) => (
                         <div key={columnIndex} className="space-y-1">
                           {column.map((entry) => {
