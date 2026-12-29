@@ -269,6 +269,7 @@ export function TableActionsDialog({
   })()
 
   function handleViewOrder() {
+    onClose()
     if (activeOrder) {
       // Waiters and cashiers share the same staff POS route; permissions still
       // control which actions are visible inside the page.
@@ -358,20 +359,6 @@ export function TableActionsDialog({
             )}
             </Popover>
 
-            <section className="space-y-2 rounded-xl border bg-muted/10 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-medium">Table note</p>
-                {!showNoteEditor && <Button size="sm" variant="ghost" onClick={() => setShowNoteEditor(true)}>{activeSession.note ? "Edit note" : "Add note"}</Button>}
-              </div>
-              {showNoteEditor ? <>
-                <textarea aria-label="Table note" maxLength={500} value={noteValue} onChange={(event) => setNoteValue(event.target.value)} placeholder="Add a note for staff..." className="min-h-20 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={handleSaveNote} disabled={setSessionNote.isPending}>{setSessionNote.isPending ? "Saving..." : "Save note"}</Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setNoteValue(activeSession.note ?? ""); setShowNoteEditor(false) }}>Cancel</Button>
-                </div>
-              </> : activeSession.note ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{activeSession.note}</p> : <p className="text-xs text-muted-foreground">No note added.</p>}
-            </section>
-
             <section className="flex h-72 flex-col gap-2 overflow-hidden rounded-xl border bg-muted/10 p-3">
                   <div className="thin-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto rounded-lg border bg-card p-2 pr-1">
                     {orders?.data.length ? orders.data.map((order) => (
@@ -396,7 +383,14 @@ export function TableActionsDialog({
                   </> : null}
             </section>
 
-            {showCombine ? <div className="space-y-2">
+            {showNoteEditor ? <div className="space-y-2 rounded-xl border bg-muted/10 p-3">
+              <p className="text-sm font-medium">{activeSession.note ? "Edit table note" : "Add table note"}</p>
+              <textarea autoFocus aria-label="Table note" maxLength={500} value={noteValue} onChange={(event) => setNoteValue(event.target.value)} placeholder="Add a note for staff..." className="min-h-20 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+              <div className="flex gap-2">
+                <Button size="sm" onClick={handleSaveNote} disabled={setSessionNote.isPending}>{setSessionNote.isPending ? "Saving..." : "Save note"}</Button>
+                <Button size="sm" variant="ghost" onClick={() => { setNoteValue(activeSession.note ?? ""); setShowNoteEditor(false) }}>Cancel</Button>
+              </div>
+            </div> : showCombine ? <div className="space-y-2">
               <p className="text-sm text-muted-foreground">Move this table’s open orders into another occupied table and free this table.</p>
               <Select value={combineTargetId} onValueChange={(value) => setCombineTargetId(value ?? "")}>
                 <SelectTrigger className="w-full"><SelectValue placeholder="Select an occupied table" /></SelectTrigger>
@@ -419,9 +413,10 @@ export function TableActionsDialog({
             </div> : <div className="grid grid-cols-2 gap-2">
               <Button className={!isCashier || !activeOrder ? "col-span-2" : ""} onClick={handleViewOrder}>View / add items</Button>
               {isCashier && activeOrder && <Button variant="outline" onClick={() => setPaymentOpen(true)}>Pay</Button>}
-              {activeSession?.diningTableId === table.id && <div className="col-span-2 grid grid-cols-2 gap-2">
-                <Button variant="outline" onClick={() => setShowTransfer(true)}>Transfer table</Button>
-                <Button variant="outline" onClick={() => setShowCombine(true)}>Combine table</Button>
+              {activeSession?.diningTableId === table.id && <div className="col-span-2 grid grid-cols-3 gap-2">
+                <Button size="sm" variant="outline" onClick={() => setShowTransfer(true)}>Transfer</Button>
+                <Button size="sm" variant="outline" onClick={() => setShowCombine(true)}>Combine</Button>
+                <Button size="sm" variant="outline" onClick={() => setShowNoteEditor(true)}>{activeSession.note ? "Edit note" : "Add note"}</Button>
               </div>}
               {!isWaiter && <Button className="col-span-2 w-full" variant="destructive" onClick={handleEnd} disabled={endSession.isPending}>{endSession.isPending ? "Closing..." : activeOrder ? "End session" : "Close table (no order)"}</Button>}
             </div>}

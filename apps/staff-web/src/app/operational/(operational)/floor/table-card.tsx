@@ -45,6 +45,7 @@ export function TableCard({
   return (
     <>
       <div className="relative">
+        {table.status === "occupied" && activeSession?.note && <span title={activeSession.note} className="absolute -top-3 left-1/2 z-10 max-w-[calc(100%-1rem)] -translate-x-1/2 truncate rounded-md border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-foreground shadow-sm">{activeSession.note}</span>}
         <button
           type="button"
           onClick={() => {
@@ -62,7 +63,6 @@ export function TableCard({
           {table.status === "occupied" && activeSession ? (
             <>
               <span className="max-w-full break-words text-[10px] sm:text-xs">{customerName || "Walk-in"}</span>
-              {activeSession.note && <span title={activeSession.note} className="line-clamp-2 max-w-full whitespace-pre-wrap break-words text-[10px] font-medium sm:text-xs">Note: {activeSession.note}</span>}
               <span className="text-[10px] sm:text-xs">Guests: {activeSession.guestCount}</span>
             </>
           ) : null}
