@@ -180,7 +180,7 @@ export function MobileTicketCard({
       </AlertDialog>
 
       {canManage && (stage === "incoming" || (stage === "preparing" && canMarkReady) || canCancel) && (
-        <div className="flex items-center gap-2 px-4 pb-4 lg:px-3 lg:pb-3">
+        <div className="flex shrink-0 items-center gap-2 px-4 pb-4 lg:px-3 lg:pb-3">
           {stage === "incoming" && (
             <Button
               className="h-14 flex-1 text-base lg:h-11 lg:text-sm"
