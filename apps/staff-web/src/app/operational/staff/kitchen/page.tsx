@@ -138,7 +138,7 @@ export default function StaffKitchenPage() {
               <p className="text-sm font-medium">Nothing left to prepare</p>
             </div>
           ) : (
-            <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto px-0.5 pb-8 pt-2 lg:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid min-h-0 flex-1 grid-cols-1 auto-rows-max content-start items-start gap-3 overflow-y-auto px-0.5 pb-8 pt-2 lg:grid-cols-2 2xl:grid-cols-3">
               {visibleTickets.map((ticket) => (
                 <MobileTicketCard
                   key={ticket.id}

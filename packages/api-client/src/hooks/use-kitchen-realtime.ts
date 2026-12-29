@@ -80,6 +80,10 @@ export function useKitchenRealtime(outletId: number | null): void {
     const invalidateKds = () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.kitchenTickets.all })
     }
+    // Operational screens persist their query cache and disable polling.
+    // Reconcile the KDS snapshot whenever its socket connects so changes
+    // missed while this tenant was offline cannot leave an old board visible.
+    const onSocketConnect = () => invalidateKds()
     const invalidateService = () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all })
       queryClient.invalidateQueries({ queryKey: queryKeys.serviceRequests.all })
@@ -128,6 +132,8 @@ export function useKitchenRealtime(outletId: number | null): void {
     socket.on("notification.created", onNotificationCreated)
     socket.on("service_request.created", onServiceRequestCreated)
     socket.on("order.status.updated", onOrderStatusUpdated)
+    socket.on("connect", onSocketConnect)
+    if (socket.connected) onSocketConnect()
     return () => {
       socket.off("kitchen.ticket.created", onTicketCreated)
       socket.off("kitchen.ticket.updated", onTicketUpdated)
@@ -135,6 +141,7 @@ export function useKitchenRealtime(outletId: number | null): void {
       socket.off("notification.created", onNotificationCreated)
       socket.off("service_request.created", onServiceRequestCreated)
       socket.off("order.status.updated", onOrderStatusUpdated)
+      socket.off("connect", onSocketConnect)
       releaseKdsSocket()
     }
   }, [outletId, queryClient])
