@@ -20,6 +20,7 @@ import { SetTableSessionCustomerDto } from './dto/set-table-session-customer.dto
 import { TransferTableSessionDto } from './dto/transfer-table-session.dto';
 import { MergeTableSessionDto } from './dto/merge-table-session.dto';
 import { SetTableSessionGuestCountDto } from './dto/set-table-session-guest-count.dto';
+import { SetTableSessionNoteDto } from './dto/set-table-session-note.dto';
 import { TableSessionsService } from './table-sessions.service';
 
 @ApiTags('table-sessions')
@@ -146,6 +147,18 @@ export class TableSessionsController {
   ) {
     await this.assertSessionAccess(id, user);
     return this.tableSessionsService.setGuestCount(id, dto.guestCount);
+  }
+
+  @Post(':id/note')
+  @RequirePermissions('table-sessions.manage')
+  @ApiOperation({ summary: 'Sets the staff note for an open table session' })
+  async setNote(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SetTableSessionNoteDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.assertSessionAccess(id, user);
+    return this.tableSessionsService.setNote(id, dto.note ?? null);
   }
 
   @Get(':id/customers')

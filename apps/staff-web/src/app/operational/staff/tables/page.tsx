@@ -39,6 +39,7 @@ function TableEntry({ table, session, onSelect, onMore }: { table: import("@rms/
       <span className="max-w-full truncate text-sm font-semibold">{table.name}</span>
       <span className="text-xs capitalize">{status}</span>
       {status === "occupied" && <span className="max-w-full truncate text-xs">{customerName || "Walk-in"}</span>}
+      {session?.note && <span title={session.note} className="line-clamp-2 max-w-full px-2 text-[10px] font-medium">Note: {session.note}</span>}
       <span className="text-sm tabular-nums">{guestCount}/{table.capacity}</span>
     </button>
     <button type="button" aria-label={`Table actions for ${table.name}`} onClick={onMore} className="flex h-11 w-full items-center justify-center gap-2 border-t border-current/20 bg-black/5 text-sm font-medium hover:bg-black/10"><MoreHorizontalIcon className="size-4" /></button>

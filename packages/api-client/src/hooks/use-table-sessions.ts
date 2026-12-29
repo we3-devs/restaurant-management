@@ -31,6 +31,7 @@ export interface TableSession {
   guestCount: number
   source: string
   status: string
+  note: string | null
   startedAt: string | null
   endedAt: string | null
   startedBy: number | null
@@ -276,7 +277,16 @@ export function useMergeTableSession(id: number) {
         method: "POST",
         body: JSON.stringify({ targetDiningTableId }),
       }),
-    onSuccess: () => {
+    onSuccess: (session) => {
+      // The response is the destination session; resolve the source table
+      // from cache so its card frees immediately while list refetches run.
+      const sourceDiningTableId = findCachedDiningTableId(queryClient, id)
+      if (sourceDiningTableId !== null) {
+        patchDiningTableStatus(queryClient, sourceDiningTableId, "available")
+      }
+      if (session?.diningTableId) {
+        patchDiningTableStatus(queryClient, session.diningTableId, "occupied")
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.lists(), refetchType: "all" })
       queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.detail(id) })
       queryClient.invalidateQueries({ queryKey: queryKeys.diningTables.lists(), refetchType: "all" })
@@ -311,6 +321,21 @@ export function useSetTableSessionGuestCount(id: number) {
     onSuccess: (session) => {
       queryClient.setQueryData(queryKeys.tableSessions.detail(id), session)
       queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.lists() })
+    },
+  })
+}
+
+export function useSetTableSessionNote(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (note: string | null) =>
+      apiClient<TableSession>(`/table-sessions/${id}/note`, {
+        method: "POST",
+        body: JSON.stringify({ note }),
+      }),
+    onSuccess: (session) => {
+      queryClient.setQueryData(queryKeys.tableSessions.detail(id), session)
+      queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.lists(), refetchType: "all" })
     },
   })
 }

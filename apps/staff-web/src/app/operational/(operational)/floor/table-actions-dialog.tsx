@@ -32,7 +32,9 @@ import {
   useEndTableSession,
   useSetTableSessionGuestCount,
   useSetTableSessionCustomer,
+  useSetTableSessionNote,
   useTableSessions,
+  useMergeTableSession,
   useTransferTableSession,
 } from "@rms/api-client/hooks/use-table-sessions"
 import { TableQrCode } from "./table-qr-code"
@@ -103,13 +105,24 @@ export function TableActionsDialog({
 
   const endSession = useEndTableSession(activeSession?.id ?? 0)
   const transferSession = useTransferTableSession(activeSession?.id ?? 0)
+  const mergeSession = useMergeTableSession(activeSession?.id ?? 0)
   const [showTransfer, setShowTransfer] = useState(false)
   const [transferTargetId, setTransferTargetId] = useState("")
+  const [showCombine, setShowCombine] = useState(false)
+  const [combineTargetId, setCombineTargetId] = useState("")
   const { data: availableTables } = useDiningTables(
     { outletId: table.outletId, status: "available", limit: 100 },
     { enabled: showTransfer },
   )
+  const { data: occupiedTables } = useDiningTables(
+    { outletId: table.outletId, status: "occupied", limit: 100 },
+    { enabled: showCombine },
+  )
   const setSessionCustomer = useSetTableSessionCustomer(activeSession?.id ?? 0)
+  const setSessionNote = useSetTableSessionNote(activeSession?.id ?? 0)
+  const [noteValue, setNoteValue] = useState(activeSession?.note ?? "")
+  const [showNoteEditor, setShowNoteEditor] = useState(false)
+  useEffect(() => setNoteValue(activeSession?.note ?? ""), [activeSession?.note])
   const [showCustomerPicker, setShowCustomerPicker] = useState(false)
   const [sessionCustomerId, setSessionCustomerId] = useState("")
   const [sessionCustomerSearch, setSessionCustomerSearch] = useState("")
@@ -193,6 +206,16 @@ export function TableActionsDialog({
     }
   }
 
+  async function handleSaveNote() {
+    try {
+      await setSessionNote.mutateAsync(noteValue.trim() || null)
+      toast.success(noteValue.trim() ? "Table note saved" : "Table note removed")
+      setShowNoteEditor(false)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to save table note")
+    }
+  }
+
   async function handleTransfer() {
     if (!transferTargetId) return
     try {
@@ -201,6 +224,17 @@ export function TableActionsDialog({
       onClose()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to transfer table")
+    }
+  }
+
+  async function handleCombine() {
+    if (!combineTargetId) return
+    try {
+      await mergeSession.mutateAsync(Number(combineTargetId))
+      toast.success("Orders combined and source table freed")
+      onClose()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to combine tables")
     }
   }
 
@@ -324,6 +358,20 @@ export function TableActionsDialog({
             )}
             </Popover>
 
+            <section className="space-y-2 rounded-xl border bg-muted/10 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">Table note</p>
+                {!showNoteEditor && <Button size="sm" variant="ghost" onClick={() => setShowNoteEditor(true)}>{activeSession.note ? "Edit note" : "Add note"}</Button>}
+              </div>
+              {showNoteEditor ? <>
+                <textarea aria-label="Table note" maxLength={500} value={noteValue} onChange={(event) => setNoteValue(event.target.value)} placeholder="Add a note for staff..." className="min-h-20 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={handleSaveNote} disabled={setSessionNote.isPending}>{setSessionNote.isPending ? "Saving..." : "Save note"}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setNoteValue(activeSession.note ?? ""); setShowNoteEditor(false) }}>Cancel</Button>
+                </div>
+              </> : activeSession.note ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{activeSession.note}</p> : <p className="text-xs text-muted-foreground">No note added.</p>}
+            </section>
+
             <section className="flex h-72 flex-col gap-2 overflow-hidden rounded-xl border bg-muted/10 p-3">
                   <div className="thin-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto rounded-lg border bg-card p-2 pr-1">
                     {orders?.data.length ? orders.data.map((order) => (
@@ -348,7 +396,17 @@ export function TableActionsDialog({
                   </> : null}
             </section>
 
-            {showTransfer ? <div className="space-y-2">
+            {showCombine ? <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">Move this table’s open orders into another occupied table and free this table.</p>
+              <Select value={combineTargetId} onValueChange={(value) => setCombineTargetId(value ?? "")}>
+                <SelectTrigger className="w-full"><SelectValue placeholder="Select an occupied table" /></SelectTrigger>
+                <SelectContent>{occupiedTables?.data.filter((candidate) => candidate.id !== table.id && !activeSession.mergedDiningTableIds?.includes(candidate.id)).map((candidate) => <SelectItem key={candidate.id} value={String(candidate.id)}>{candidate.name}</SelectItem>)}</SelectContent>
+              </Select>
+              <div className="flex gap-2">
+                <Button onClick={handleCombine} disabled={!combineTargetId || mergeSession.isPending}>{mergeSession.isPending ? "Combining..." : "Confirm combine"}</Button>
+                <Button variant="ghost" onClick={() => setShowCombine(false)}>Cancel</Button>
+              </div>
+            </div> : showTransfer ? <div className="space-y-2">
               <p className="text-sm text-muted-foreground">Move this session and its open orders to a free table.</p>
               <Select value={transferTargetId} onValueChange={(value) => setTransferTargetId(value ?? "")}>
                 <SelectTrigger className="w-full"><SelectValue placeholder="Select a free table" /></SelectTrigger>
@@ -361,7 +419,10 @@ export function TableActionsDialog({
             </div> : <div className="grid grid-cols-2 gap-2">
               <Button className={!isCashier || !activeOrder ? "col-span-2" : ""} onClick={handleViewOrder}>View / add items</Button>
               {isCashier && activeOrder && <Button variant="outline" onClick={() => setPaymentOpen(true)}>Pay</Button>}
-              {activeSession?.diningTableId === table.id && <Button className="col-span-2" variant="outline" onClick={() => setShowTransfer(true)}>Transfer table</Button>}
+              {activeSession?.diningTableId === table.id && <div className="col-span-2 grid grid-cols-2 gap-2">
+                <Button variant="outline" onClick={() => setShowTransfer(true)}>Transfer table</Button>
+                <Button variant="outline" onClick={() => setShowCombine(true)}>Combine table</Button>
+              </div>}
               {!isWaiter && <Button className="col-span-2 w-full" variant="destructive" onClick={handleEnd} disabled={endSession.isPending}>{endSession.isPending ? "Closing..." : activeOrder ? "End session" : "Close table (no order)"}</Button>}
             </div>}
 

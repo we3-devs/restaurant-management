@@ -62,6 +62,7 @@ export function TableCard({
           {table.status === "occupied" && activeSession ? (
             <>
               <span className="max-w-full break-words text-[10px] sm:text-xs">{customerName || "Walk-in"}</span>
+              {activeSession.note && <span title={activeSession.note} className="line-clamp-2 max-w-full whitespace-pre-wrap break-words text-[10px] font-medium sm:text-xs">Note: {activeSession.note}</span>}
               <span className="text-[10px] sm:text-xs">Guests: {activeSession.guestCount}</span>
             </>
           ) : null}
