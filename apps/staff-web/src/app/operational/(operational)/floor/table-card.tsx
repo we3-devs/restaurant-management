@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { MinusIcon, MoreVerticalIcon, PlusIcon } from "lucide-react"
+import { MoreVerticalIcon } from "lucide-react"
 
 import { cn } from "@rms/ui/cn"
 import { useCurrentUser } from "@rms/auth/current-user-context"
@@ -34,7 +34,18 @@ export function TableCard({
   const user = useCurrentUser()
   const [open, setOpen] = useState(false)
   const guestCountMutation = useSetTableSessionGuestCount(activeSession?.id ?? 0)
+  const [guestCountInput, setGuestCountInput] = useState(String(activeSession?.guestCount ?? 1))
+  useEffect(() => setGuestCountInput(String(activeSession?.guestCount ?? 1)), [activeSession?.guestCount])
   const customerName = activeSession?.customer?.name ?? activeSession?.customers?.map((customer) => customer.name).filter(Boolean).join(", ")
+
+  function saveGuestCountInput() {
+    const guestCount = Number(guestCountInput)
+    if (Number.isInteger(guestCount) && guestCount >= 1 && guestCount !== activeSession?.guestCount) {
+      guestCountMutation.mutate(guestCount)
+    } else {
+      setGuestCountInput(String(activeSession?.guestCount ?? 1))
+    }
+  }
 
   // Waiters have nothing to do on a free table beyond tapping it to seat a
   // walk-in — reserving/QR/start-sale are cashier/manager tools, so skip the
@@ -69,13 +80,12 @@ export function TableCard({
           <span className="text-[10px] opacity-75 sm:text-xs">Seats: {table.capacity}</span>
         </button>
         {table.status === "occupied" && activeSession && (
-          <div className="absolute right-1 bottom-1 left-1 flex items-center justify-center gap-1">
-            <button type="button" aria-label="Decrease guest count" disabled={activeSession.guestCount <= 1 || guestCountMutation.isPending} onClick={(event) => { event.stopPropagation(); guestCountMutation.mutate(activeSession.guestCount - 1) }} className="flex size-5 items-center justify-center rounded bg-background/80 disabled:opacity-40">
-              <MinusIcon className="size-3" />
-            </button>
-            <button type="button" aria-label="Increase guest count" disabled={guestCountMutation.isPending} onClick={(event) => { event.stopPropagation(); guestCountMutation.mutate(activeSession.guestCount + 1) }} className="flex size-5 items-center justify-center rounded bg-background/80">
-              <PlusIcon className="size-3" />
-            </button>
+          <div className="absolute right-1 bottom-1 left-1 flex items-center justify-center">
+            <label className="flex items-center rounded bg-background/90 px-1 text-[10px] shadow-sm sm:text-xs">
+              Guests
+              <input type="number" min={1} step={1} aria-label={`Guest count for ${table.name}`} value={guestCountInput} disabled={guestCountMutation.isPending} onClick={(event) => event.stopPropagation()} onChange={(event) => setGuestCountInput(event.target.value)} onBlur={saveGuestCountInput} onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Enter") event.currentTarget.blur() }} className="w-10 bg-transparent px-1 text-center tabular-nums outline-none disabled:opacity-50" />
+              <span className="text-muted-foreground">/{table.capacity}</span>
+            </label>
           </div>
         )}
         {arrivingAt && (

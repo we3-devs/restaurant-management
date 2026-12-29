@@ -272,10 +272,10 @@ export function useTransferTableSession(id: number) {
 export function useMergeTableSession(id: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (targetDiningTableId: number) =>
+    mutationFn: (input: { targetDiningTableId: number; guestCount: number }) =>
       apiClient<TableSession>(`/table-sessions/${id}/merge`, {
         method: "POST",
-        body: JSON.stringify({ targetDiningTableId }),
+        body: JSON.stringify(input),
       }),
     onSuccess: (session) => {
       // The response is the destination session; resolve the source table
@@ -290,6 +290,8 @@ export function useMergeTableSession(id: number) {
       queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.lists(), refetchType: "all" })
       queryClient.invalidateQueries({ queryKey: queryKeys.tableSessions.detail(id) })
       queryClient.invalidateQueries({ queryKey: queryKeys.diningTables.lists(), refetchType: "all" })
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all, refetchType: "all" })
+      queryClient.invalidateQueries({ queryKey: queryKeys.kitchenTickets.lists(), refetchType: "all" })
     },
   })
 }
