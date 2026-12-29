@@ -34,12 +34,12 @@ function TableEntry({ table, session, onSelect, onMore }: { table: import("@rms/
         ? "border-amber-500/60 bg-amber-500/10 text-amber-600 dark:text-amber-400"
         : "border-border bg-card text-foreground"
 
-  return <div className={`w-fit min-w-36 max-w-56 flex-none overflow-hidden rounded-lg border-2 ${statusStyle}`}>
-    <button type="button" onClick={onSelect} className="flex h-32 w-full flex-col items-center justify-center gap-1 px-3 py-3 text-center hover:bg-black/5">
+  return <div className={`relative w-fit min-w-36 max-w-56 flex-none rounded-lg border-2 ${statusStyle}`}>
+    {session?.note && <span title={session.note} className="absolute -top-3 left-1/2 z-10 max-w-[calc(100%-1rem)] -translate-x-1/2 truncate rounded-md border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-foreground shadow-sm">{session.note}</span>}
+    <button type="button" onClick={onSelect} className="flex h-32 w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-t-md px-3 py-3 text-center hover:bg-black/5">
       <span className="max-w-full truncate text-sm font-semibold">{table.name}</span>
       <span className="text-xs capitalize">{status}</span>
       {status === "occupied" && <span className="max-w-full truncate text-xs">{customerName || "Walk-in"}</span>}
-      {session?.note && <span title={session.note} className="line-clamp-2 max-w-full px-2 text-[10px] font-medium">Note: {session.note}</span>}
       <span className="text-sm tabular-nums">{guestCount}/{table.capacity}</span>
     </button>
     <button type="button" aria-label={`Table actions for ${table.name}`} onClick={onMore} className="flex h-11 w-full items-center justify-center gap-2 border-t border-current/20 bg-black/5 text-sm font-medium hover:bg-black/10"><MoreHorizontalIcon className="size-4" /></button>
