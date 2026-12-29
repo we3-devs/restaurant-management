@@ -489,7 +489,7 @@ export default function MenuContent() {
                       src={food.imageUrl}
                       alt=""
                       loading="lazy"
-                      className="block h-28 w-full shrink-0 bg-slate-100 object-contain sm:h-32"
+                      className="block h-40 w-full shrink-0 bg-slate-100 object-contain sm:h-48"
                     />
                   )}
                   <div className="flex flex-1 flex-col justify-between p-4">
