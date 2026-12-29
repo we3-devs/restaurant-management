@@ -237,61 +237,57 @@ export class ReportsService {
   private async salesReport(
     resolved: ResolvedQuery,
   ): Promise<ReportResult> {
-    const creditedSql = `EXISTS (SELECT 1 FROM customer_credit_transactions credit WHERE credit.order_id = order.id AND credit.type = 'charge')`;
     const qb = this.ordersRepository.manager
       .createQueryBuilder()
-      .select('order.order_number', 'orderNumber')
+      .select('payment.payment_number', 'paymentNumber')
+      .addSelect('order.order_number', 'orderNumber')
       // Link target for the report table, not a displayed column — REPORT_COLUMNS
       // drives both the on-screen headers and every exporter, so id keys added
       // here stay out of the CSV/Excel/PDF output.
       .addSelect('order.id', 'orderId')
-      .addSelect('order.created_at', 'createdAt')
-      .addSelect('order.subtotal', 'subtotal')
-      .addSelect('order.discount_amount', 'discountAmount')
-      .addSelect('order.tax_amount', 'taxAmount')
-      .addSelect('order.service_charge_amount', 'serviceChargeAmount')
+      .addSelect('COALESCE(payment.paid_at, payment.created_at)', 'paidAt')
+      .addSelect('payment.method', 'method')
+      .addSelect('payment.type', 'type')
+      .addSelect("CASE WHEN payment.type = 'refund' THEN -payment.amount ELSE payment.amount END", 'amount')
       .addSelect('order.grand_total', 'grandTotal')
-      .addSelect(
-        `CASE WHEN ${creditedSql} THEN 'credited' ELSE order.payment_status END`,
-        'paymentStatus',
-      )
-      .from('orders', 'order')
-      .where("order.status != 'cancelled'")
-      .andWhere('order.created_at BETWEEN :from AND :to', {
+      .addSelect('order.payment_status', 'paymentStatus')
+      .from('order_payments', 'payment')
+      .innerJoin('orders', 'order', 'order.id = payment.order_id')
+      .where("payment.status = 'completed'")
+      .andWhere('COALESCE(payment.paid_at, payment.created_at) BETWEEN :from AND :to', {
         from: resolved.from,
         to: resolved.to,
       })
-      .orderBy('order.created_at', resolved.sortDir);
+      .orderBy('COALESCE(payment.paid_at, payment.created_at)', resolved.sortDir);
     if (resolved.outletIds !== undefined) {
-      qb.andWhere('order.outlet_id IN (:...outletIds)', {
+      qb.andWhere('payment.outlet_id IN (:...outletIds)', {
         outletIds: resolved.outletIds,
       });
     }
     if (resolved.search) {
-      qb.andWhere('order.order_number ILIKE :search', {
+      qb.andWhere('(order.order_number ILIKE :search OR payment.payment_number ILIKE :search)', {
         search: `%${resolved.search}%`,
       });
-    }
-    if (resolved.category === 'credited') qb.andWhere(creditedSql);
-    else if (resolved.category === 'paid') {
-      qb.andWhere("order.payment_status = 'paid'").andWhere(`NOT ${creditedSql}`);
-    } else if (resolved.category === 'unpaid') {
-      qb.andWhere("order.payment_status IN ('unpaid', 'partial')").andWhere(`NOT ${creditedSql}`);
     }
     const summary = await qb
       .clone()
       .orderBy()
-      .select('COUNT(order.id)', 'orderCount')
-      .addSelect('COALESCE(SUM(order.subtotal), 0)', 'subtotal')
-      .addSelect('COALESCE(SUM(order.discount_amount), 0)', 'discountAmount')
-      .addSelect('COALESCE(SUM(order.tax_amount), 0)', 'taxAmount')
-      .addSelect('COALESCE(SUM(order.service_charge_amount), 0)', 'serviceChargeAmount')
-      .addSelect('COALESCE(SUM(order.grand_total), 0)', 'grandTotal')
+      .select('COUNT(payment.id)', 'paymentCount')
+      .addSelect("COALESCE(SUM(CASE WHEN payment.type = 'refund' THEN -payment.amount ELSE payment.amount END), 0)", 'amount')
       .getRawOne<Record<string, unknown>>();
     const { data, total } = await this.paginateRaw(qb, resolved);
     return {
       data,
-      summary: { orderNumber: 'Total', ...summary, createdAt: null, paymentStatus: null },
+      summary: {
+        paymentNumber: 'Total',
+        orderNumber: null,
+        paidAt: null,
+        method: null,
+        type: null,
+        ...summary,
+        grandTotal: null,
+        paymentStatus: null,
+      },
       meta: this.meta(resolved.page, resolved.limit, total),
     };
   }

@@ -61,7 +61,7 @@ export function ReportView({ slug, label }: { slug: ReportType; label: string })
   const [paymentCategory, setPaymentCategory] = useState<"all" | "paid" | "unpaid" | "credited">("all")
   const [paymentMethod, setPaymentMethod] = useState("all")
 
-  const supportsPaymentCategory = slug === "sales" || slug === "sales-items"
+  const supportsPaymentCategory = slug === "sales-items"
   const params = { outletId, ...range, search: search || undefined, category: supportsPaymentCategory ? paymentCategory : undefined, method: slug === "payments" && paymentMethod !== "all" ? paymentMethod as "cash" | "card" | "online" | "credit" | "other" : undefined, page, limit: PAGE_SIZE }
   const { data, isLoading, isPlaceholderData } = useReport(slug, params)
   const showSkeleton = useDelayedLoading(isLoading)

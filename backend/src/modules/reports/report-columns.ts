@@ -69,14 +69,14 @@ const RECORD_DATE_KEYS = new Set([
 /** Single source of truth for column headers, used by both the on-screen table and the CSV/Excel/PDF exporters. */
 export const REPORT_COLUMNS: Record<ReportType, ReportColumn[]> = {
   sales: [
+    { key: 'paymentNumber', header: 'Payment #' },
     { key: 'orderNumber', header: 'Order #' },
-    { key: 'createdAt', header: 'Date' },
-    { key: 'subtotal', header: 'Subtotal' },
-    { key: 'discountAmount', header: 'Discount' },
-    { key: 'taxAmount', header: 'Tax' },
-    { key: 'serviceChargeAmount', header: 'Service Charge' },
-    { key: 'grandTotal', header: 'Grand Total' },
-    { key: 'paymentStatus', header: 'Payment Status' },
+    { key: 'paidAt', header: 'Paid At' },
+    { key: 'method', header: 'Method' },
+    { key: 'type', header: 'Type' },
+    { key: 'amount', header: 'Paid Amount' },
+    { key: 'grandTotal', header: 'Order Total' },
+    { key: 'paymentStatus', header: 'Order Payment Status' },
   ],
   'sales-items': [
     { key: 'itemName', header: 'Item' },

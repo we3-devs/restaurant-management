@@ -27,7 +27,7 @@ export const REPORT_GROUPS: ReportGroup[] = [
   {
     group: "Sales & Service",
     reports: [
-      { slug: "sales", label: "Sales", description: "Per-order revenue with discount, tax and service charge broken out." },
+      { slug: "sales", label: "Sales", description: "Completed payment amounts by paid time, with one row per payment." },
       { slug: "sales-items", label: "Sales Items", description: "Quantity and value sold per menu item, split by paid and unpaid." },
       { slug: "orders", label: "Orders", description: "Every order with its type, source, status and item count." },
       { slug: "payments", label: "Transactions", description: "Each payment and refund as a separate transaction, filterable by day and payment method." },
@@ -95,7 +95,7 @@ export function findReport(slug: string) {
 
 /** What each report's `search` param actually filters by — shown as the search box placeholder so the field isn't a mystery. */
 export const SEARCH_PLACEHOLDER: Record<ReportType, string> = {
-  sales: "Search order #...",
+  sales: "Search order or payment #...",
   "sales-items": "Search order or item...",
   orders: "Search order #...",
   inventory: "Search ingredient...",

@@ -38,7 +38,7 @@ export class ListReportQueryDto extends PaginationQueryDto {
   @Transform(({ value }) => value === true || value === 'true')
   credited?: boolean;
 
-  @ApiPropertyOptional({ enum: ['all', 'paid', 'unpaid', 'credited'], description: 'Filter sales reports by payment status or customer credit' })
+  @ApiPropertyOptional({ enum: ['all', 'paid', 'unpaid', 'credited'], description: 'Filter the sales-items report by payment status or customer credit' })
   @IsOptional()
   @IsIn(['all', 'paid', 'unpaid', 'credited'])
   category?: 'all' | 'paid' | 'unpaid' | 'credited';
