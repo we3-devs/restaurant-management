@@ -71,6 +71,7 @@ const LIST_SELECT = {
   guestCount: true,
   source: true,
   status: true,
+  note: true,
   startedAt: true,
   billingStartedAt: true,
   endedAt: true,
@@ -165,6 +166,15 @@ export class TableSessionsService {
       throw new BadRequestException('Guest count can only be changed for an open table session');
     }
     session.guestCount = guestCount;
+    return this.tableSessionsRepository.save(session);
+  }
+
+  async setNote(id: number, note: string | null): Promise<TableSession> {
+    const session = await this.findOne(id);
+    if (!OPEN_SESSION_STATUSES.includes(session.status)) {
+      throw new BadRequestException('A note can only be changed for an open table session');
+    }
+    session.note = note?.trim() || null;
     return this.tableSessionsRepository.save(session);
   }
 
@@ -862,11 +872,6 @@ export class TableSessionsService {
         throw new ConflictException(`Table session ${id} is no longer open`);
       }
 
-      const mergedIds = new Set([
-        ...(target.mergedDiningTableIds ?? []),
-        sourceSession.diningTableId,
-        ...(sourceSession.mergedDiningTableIds ?? []),
-      ]);
       await manager.query(
         `UPDATE orders SET table_session_id = $1 WHERE table_session_id = $2 AND status NOT IN ('completed', 'cancelled')`,
         [target.id, sourceSession.id],
@@ -885,7 +890,17 @@ export class TableSessionsService {
         if (!target.customerId) target.customerId = sourceSession.customerId;
       }
 
-      target.mergedDiningTableIds = [...mergedIds];
+      // Older merges recorded the source tables in the target session's
+      // mergedDiningTableIds. Remove them so these tables stop resolving to
+      // the destination session and can be seated again.
+      const sourceTableIds = new Set([
+        sourceSession.diningTableId,
+        ...(sourceSession.mergedDiningTableIds ?? []),
+      ]);
+      target.mergedDiningTableIds = (target.mergedDiningTableIds ?? []).filter(
+        (diningTableId) => !sourceTableIds.has(diningTableId),
+      );
+
       const memberCount = await manager.query(
         `SELECT COUNT(DISTINCT customer_id)::int AS count FROM table_session_customers WHERE table_session_id = $1`,
         [target.id],
@@ -898,6 +913,13 @@ export class TableSessionsService {
       await manager.save(sourceSession);
       return target;
     });
+
+    // Combining transfers the source session's orders into the target session;
+    // the source table itself is released for the next party.
+    await this.diningTablesService.setStatus(source.diningTableId, 'available');
+    for (const diningTableId of source.mergedDiningTableIds ?? []) {
+      await this.diningTablesService.setStatus(diningTableId, 'available');
+    }
 
     return mergedSession;
   }

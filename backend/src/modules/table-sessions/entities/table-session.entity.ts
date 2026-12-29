@@ -87,6 +87,9 @@ export class TableSession {
   @Column({ type: 'varchar', length: 255, default: 'active' })
   status: TableSessionStatus;
 
+  @Column({ type: 'text', nullable: true })
+  note: string | null;
+
   @Column({ name: 'started_at', type: 'timestamp', nullable: true })
   startedAt: Date | null;
 

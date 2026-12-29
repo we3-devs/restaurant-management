@@ -298,7 +298,11 @@ export default function MenuContent() {
   };
 
   if (!isReady) {
-    return <div className="min-h-screen bg-slate-50" />;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
+        <p className="text-sm text-slate-500">Loading menu…</p>
+      </div>
+    );
   }
 
   if (!tableCode) {
@@ -485,7 +489,7 @@ export default function MenuContent() {
                       src={food.imageUrl}
                       alt=""
                       loading="lazy"
-                      className="h-36 w-full bg-slate-100 object-cover"
+                      className="block h-28 w-full shrink-0 bg-slate-100 object-contain sm:h-32"
                     />
                   )}
                   <div className="flex flex-1 flex-col justify-between p-4">
