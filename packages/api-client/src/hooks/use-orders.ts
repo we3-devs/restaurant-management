@@ -522,7 +522,16 @@ export function useOrderItems(orderId: number, options?: { poll?: boolean }) {
 
   return useQuery({
     queryKey: queryKeys.orders.items(orderId),
-    queryFn: () => apiClient<PaginatedResponse<OrderItem>>(`/order-items${toQueryString({ orderId, limit: 100 })}`),
+    queryFn: async () => {
+      const firstPage = await apiClient<PaginatedResponse<OrderItem>>(`/order-items${toQueryString({ orderId, page: 1, limit: 100 })}`)
+      if (firstPage.meta.totalPages <= 1) return firstPage
+      const remainingPages = await Promise.all(
+        Array.from({ length: firstPage.meta.totalPages - 1 }, (_, index) =>
+          apiClient<PaginatedResponse<OrderItem>>(`/order-items${toQueryString({ orderId, page: index + 2, limit: 100 })}`),
+        ),
+      )
+      return { ...firstPage, data: [...firstPage.data, ...remainingPages.flatMap((page) => page.data)] }
+    },
     enabled: orderId > 0,
     // The KDS realtime push is the primary path for kitchen status changes;
     // this poll is the fallback if the socket connection drops.
@@ -540,8 +549,16 @@ export function useTableSessionItems(tableSessionId: number) {
 
   return useQuery({
     queryKey: queryKeys.tableSessions.items(tableSessionId),
-    queryFn: () =>
-      apiClient<PaginatedResponse<OrderItem>>(`/order-items${toQueryString({ tableSessionId, limit: 100 })}`),
+    queryFn: async () => {
+      const firstPage = await apiClient<PaginatedResponse<OrderItem>>(`/order-items${toQueryString({ tableSessionId, page: 1, limit: 100 })}`)
+      if (firstPage.meta.totalPages <= 1) return firstPage
+      const remainingPages = await Promise.all(
+        Array.from({ length: firstPage.meta.totalPages - 1 }, (_, index) =>
+          apiClient<PaginatedResponse<OrderItem>>(`/order-items${toQueryString({ tableSessionId, page: index + 2, limit: 100 })}`),
+        ),
+      )
+      return { ...firstPage, data: [...firstPage.data, ...remainingPages.flatMap((page) => page.data)] }
+    },
     enabled: tableSessionId > 0,
     refetchInterval: pollingEnabled && !realtimeConnected ? 30_000 : false,
   })
