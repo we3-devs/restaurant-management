@@ -278,6 +278,7 @@ function EditableCart({
   onPrintKitchenTicketChange: (checked: boolean) => void
   onOpenPayment: () => void
 }) {
+  const [placedItemsPage, setPlacedItemsPage] = useState(1)
   const { data: items, isLoading } = useOrderItems(orderId, { poll: false })
   const { data: order } = useOrder(orderId)
   // Every item ordered during this table's whole visit (across every
@@ -432,6 +433,16 @@ function EditableCart({
     foodVariantId ? (menu?.foodVariants.find((v) => v.id === foodVariantId)?.name ?? null) : null
   const serverPendingItems = items?.data.filter((item) => item.status === "stock_reserved") ?? []
   const sentItems = items?.data.filter((item) => item.status !== "stock_reserved") ?? []
+  const placedItems = canEditSentItems ? sentItems : waiterSentItems
+  const placedItemsPageSize = 50
+  const placedItemsPageCount = Math.max(1, Math.ceil(placedItems.length / placedItemsPageSize))
+  const visiblePlacedItems = placedItems.slice((placedItemsPage - 1) * placedItemsPageSize, placedItemsPage * placedItemsPageSize)
+  useEffect(() => {
+    setPlacedItemsPage(1)
+  }, [orderId])
+  useEffect(() => {
+    setPlacedItemsPage((page) => Math.min(page, placedItemsPageCount))
+  }, [placedItemsPageCount])
   // Anything not yet 'served' (or voided) — including items still sitting in
   // the cart, never sent to kitchen. Purely informational for the main
   // Complete button (which passes autoServe, marking all of these served
@@ -654,7 +665,7 @@ function EditableCart({
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase">
                   Placed order ({sentItems.length})
                 </h3>
-                {sentItems.map((item) => (
+                {visiblePlacedItems.map((item) => (
                   <SentItemRow
                     key={item.id}
                     orderId={orderId}
@@ -673,7 +684,7 @@ function EditableCart({
                   Placed order ({waiterSentItems.length})
                 </h3>
                 {tableSessionItemsLoading && <ListSkeleton count={2} />}
-                {waiterSentItems.map((item) => (
+                {visiblePlacedItems.map((item) => (
                   <ReadOnlySentItemRow
                     key={item.id}
                     item={item}
@@ -684,6 +695,29 @@ function EditableCart({
                 ))}
               </div>
             )}
+        {placedItemsPageCount > 1 && (
+          <div className="flex items-center justify-between gap-3 border-t pt-3" aria-label="Placed order item pages">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={placedItemsPage <= 1}
+              onClick={() => setPlacedItemsPage((page) => Math.max(1, page - 1))}
+            >
+              Previous
+            </Button>
+            <span className="text-xs text-muted-foreground">Page {Math.min(placedItemsPage, placedItemsPageCount)} of {placedItemsPageCount}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={placedItemsPage >= placedItemsPageCount}
+              onClick={() => setPlacedItemsPage((page) => Math.min(placedItemsPageCount, page + 1))}
+            >
+              Next
+            </Button>
+          </div>
+        )}
       </div>
       <div className="space-y-1 rounded-lg border border-input bg-muted/20 p-3 text-sm" aria-label="Estimated payment summary before placing order">
         <p className="mb-2 font-semibold">Payment summary (estimate)</p>
